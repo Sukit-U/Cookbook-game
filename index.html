@@ -1,0 +1,3212 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Cookbook Game | เกมเดาขั้นตอนทำอาหาร</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Prompt (Headings/UI), Sarabun (Body), JetBrains Mono (SQL) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Prompt:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Prompt', 'sans-serif'],
+            sans: ['Sarabun', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cream: '#FFFBF5',
+            parchment: '#F8F0E5',
+            chili: {
+              50: '#FFF3EE',
+              100: '#FFE2D6',
+              500: '#E05A2B',
+              600: '#C4471C',
+              700: '#9E3613',
+            },
+            basil: {
+              50: '#ECF8F2',
+              100: '#D1F0E0',
+              500: '#2E7D5B',
+              600: '#236347',
+            },
+            yolk: {
+              50: '#FFF9E8',
+              100: '#FEF0C3',
+              400: '#F7B731',
+              500: '#E59A10',
+            },
+            skillet: '#1F2421',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-cream: #FFFBF5;
+      --dot-color: rgba(224, 90, 43, 0.08);
+    }
+
+    body {
+      background-color: var(--bg-cream);
+      background-image: radial-gradient(var(--dot-color) 1.2px, transparent 1.2px);
+      background-size: 24px 24px;
+      color: #1F2421;
+      font-family: 'Sarabun', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    h1, h2, h3, h4, button, .font-display {
+      font-family: 'Prompt', sans-serif;
+    }
+
+    /* Tactile Game Buttons */
+    .btn-game {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, background-color 0.15s ease;
+    }
+    .btn-game:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #EB6B3D 0%, #D94E1F 100%);
+      box-shadow: 0 4px 0 #9E3613, 0 8px 16px rgba(224, 90, 43, 0.25);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #F27549 0%, #E05A2B 100%);
+    }
+    .btn-primary:active:not(:disabled) {
+      box-shadow: 0 2px 0 #9E3613, 0 4px 8px rgba(224, 90, 43, 0.2);
+    }
+
+    .btn-basil {
+      background: linear-gradient(180deg, #37926A 0%, #277150 100%);
+      box-shadow: 0 4px 0 #1B5038, 0 8px 16px rgba(46, 125, 91, 0.22);
+    }
+    .btn-basil:hover:not(:disabled) {
+      background: linear-gradient(180deg, #3FA075 0%, #2E7D5B 100%);
+    }
+    .btn-basil:active:not(:disabled) {
+      box-shadow: 0 2px 0 #1B5038;
+    }
+
+    .btn-yolk {
+      background: linear-gradient(180deg, #FCC44D 0%, #EEA219 100%);
+      box-shadow: 0 4px 0 #B87807, 0 6px 14px rgba(245, 166, 35, 0.25);
+    }
+    .btn-yolk:active:not(:disabled) {
+      box-shadow: 0 2px 0 #B87807;
+    }
+
+    /* Draggable Recipe Blocks */
+    .recipe-block {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+      box-shadow: 0 4px 0 #E4D7C5, 0 6px 14px rgba(31, 36, 33, 0.06);
+    }
+    .recipe-block:hover {
+      transform: translateY(-2px);
+      border-color: #E05A2B;
+      box-shadow: 0 6px 0 #E4D7C5, 0 10px 18px rgba(224, 90, 43, 0.12);
+    }
+    .recipe-block.is-selected {
+      border-color: #E05A2B !important;
+      background-color: #FFF3EE !important;
+      box-shadow: 0 0 0 3px rgba(224, 90, 43, 0.28), 0 6px 14px rgba(224, 90, 43, 0.18);
+      transform: translateY(-2px);
+    }
+    .recipe-block.is-dragging-source {
+      opacity: 0.35;
+      transform: scale(0.97);
+    }
+
+    /* Floating Drag Ghost */
+    .drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      transform: rotate(2deg) scale(1.03);
+      box-shadow: 0 20px 35px rgba(31, 36, 33, 0.22), 0 0 0 2px #E05A2B;
+      opacity: 0.96;
+      will-change: left, top;
+    }
+
+    /* Drop Slots */
+    .drop-slot {
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .drop-slot.slot-active {
+      border-color: #E05A2B;
+      background-color: #FFF6F1;
+      box-shadow: 0 0 0 4px rgba(224, 90, 43, 0.14);
+      animation: pulseBorder 2s infinite;
+    }
+    .drop-slot.slot-drag-over {
+      border-color: #2E7D5B !important;
+      background-color: #ECF8F2 !important;
+      transform: scale(1.015);
+      box-shadow: 0 0 0 4px rgba(46, 125, 91, 0.24) !important;
+    }
+    .drop-slot.slot-correct {
+      border-color: #2E7D5B;
+      background-color: #ECF8F2;
+    }
+    .drop-slot.slot-wrong {
+      border-color: #DC2626;
+      background-color: #FEF2F2;
+      animation: shakeX 0.42s ease;
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(224, 90, 43, 0.15); }
+      50% { box-shadow: 0 0 0 6px rgba(224, 90, 43, 0.28); }
+    }
+
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F5ECE0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D6C3AC;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #C2A88A;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== TOP NAVIGATION HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-cream/95 backdrop-blur-md border-b border-amber-200/70 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <button onclick="navigate('home')" class="flex items-center gap-3 text-left group focus:outline-none">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-chili-500 to-yolk-500 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+          <svg class="w-7 h-7 text-white" viewBox="0 0 32 32" fill="none">
+            <path d="M9 14C6.8 14 5 12.2 5 10C5 8.1 6.4 6.5 8.2 6.1C9.1 4.3 11 3 13.2 3C14.8 3 16.3 3.7 17.3 4.8C18.1 4.3 19 4 20 4C22.8 4 25 6.2 25 9C25 9.2 25 9.4 24.9 9.6C26.1 10.3 27 11.5 27 13C27 15.2 25.2 17 23 17H9V14Z" fill="currentColor"/>
+            <rect x="8" y="18" width="16" height="4" rx="1.5" fill="currentColor" opacity="0.9"/>
+            <path d="M9 23.5H23V25.5C23 26.6 22.1 27.5 21 27.5H11C9.9 27.5 9 26.6 9 25.5V23.5Z" fill="#FFF3EE"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display font-extrabold text-lg sm:text-xl leading-tight text-skillet tracking-tight">
+            The Cookbook Game
+          </h1>
+          <p class="text-xs text-amber-800/80 font-medium">เกมเดาขั้นตอนทำอาหาร • เรียนรู้ผ่านการลากบล็อก</p>
+        </div>
+      </button>
+
+      <!-- Navigation & DB Status -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Nav Pills -->
+        <nav class="flex items-center bg-parchment p-1 rounded-xl border border-amber-200/80">
+          <button id="nav-home" onclick="navigate('home')" class="px-3 py-1.5 rounded-lg text-sm font-display font-medium transition-all">
+            เมนูอาหาร
+          </button>
+          <button id="nav-leaderboard" onclick="navigate('leaderboard')" class="px-3 py-1.5 rounded-lg text-sm font-display font-medium transition-all">
+            ประวัติ & คะแนน
+          </button>
+          <button id="nav-create" onclick="navigate('create')" class="hidden px-3 py-1.5 rounded-lg text-sm font-display font-medium transition-all">
+            + เพิ่มสูตร
+          </button>
+        </nav>
+
+        <!-- Sound Toggle -->
+        <button id="btn-sound" onclick="toggleSound()" title="เปิด/ปิดเสียงเอฟเฟกต์" class="p-2 rounded-xl bg-white border border-amber-200 hover:bg-amber-50 text-skillet transition-colors">
+          <span id="sound-icon">🔊</span>
+        </button>
+
+        <!-- Turso DB Status Button (Admin Only) -->
+        <button onclick="openDbModal()" id="db-status-btn" class="hidden items-center gap-2 px-3 py-2 rounded-xl border text-xs sm:text-sm font-display font-semibold transition-all shadow-sm hover:shadow">
+          <span id="db-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+          <span id="db-status-label">Local Demo DB</span>
+        </button>
+
+        <!-- Admin Logout Button (Admin Only) -->
+        <button onclick="AdminAuth.logout()" id="btn-admin-logout" title="ออกจากโหมดผู้ดูแลระบบ"
+          class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-skillet hover:bg-neutral-700 text-white text-xs font-display font-semibold transition-colors shadow-sm">
+          <span>🔓</span>
+          <span class="hidden sm:inline">ออก Admin</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT CONTAINER ==================== -->
+  <main id="app-root" class="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
+    <!-- Dynamic view injected by JS -->
+  </main>
+
+  <!-- ==================== FOOTER (WORKSHEET CREDITS) ==================== -->
+  <footer class="mt-auto border-t border-amber-200/70 bg-parchment/70 py-5 px-4">
+    <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-amber-950/75">
+      <div class="text-center md:text-left">
+        <span class="font-display font-bold text-skillet">The Cookbook Game</span>
+        <span class="mx-1.5">•</span>
+        <span>คณะผู้พัฒนา: นายสุกฤษฎิ์ อู๋หร่าย (17), นายอชิตพล กิตติคุณศักดิ์ (18), นายปภังกร วรรณคร (20)</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <!-- Discreet Admin Login Trigger for Regular Users -->
+        <button id="footer-admin-login-btn" onclick="AdminAuth.openLoginModal()"
+          class="text-amber-900/50 hover:text-chili-600 font-display font-medium transition-colors flex items-center gap-1">
+          <span>🔐</span>
+          <span>ผู้ดูแลระบบ</span>
+        </button>
+
+        <!-- Database & Admin Links (Visible Only When Logged In as Admin) -->
+        <div id="footer-admin-links" class="hidden items-center gap-3">
+          <button onclick="openDbModal('connect')" class="underline hover:text-chili-600 font-display font-medium">
+            ตั้งค่า Turso DB
+          </button>
+          <span>•</span>
+          <button onclick="openDbModal('guide')" class="underline hover:text-chili-600 font-display font-medium">
+            คู่มือ GitHub Pages
+          </button>
+          <span>•</span>
+          <button onclick="openDbModal('schema')" class="underline hover:text-chili-600 font-display font-medium">
+            โครงสร้าง SQL
+          </button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none"></div>
+
+  <!-- ==================== ADMIN LOGIN MODAL ==================== -->
+  <div id="admin-login-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-skillet/60 backdrop-blur-sm p-4">
+    <div class="bg-cream border border-amber-200 rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-pop">
+      <div class="px-6 py-4 bg-gradient-to-r from-skillet to-neutral-800 text-white flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-lg">
+            🔐
+          </div>
+          <div>
+            <h2 class="font-display font-bold text-base leading-tight">เข้าสู่ระบบผู้ดูแล (Admin)</h2>
+            <p class="text-xs text-neutral-300">เฉพาะผู้ดูแลระบบสำหรับจัดการฐานข้อมูลและสูตรอาหาร</p>
+          </div>
+        </div>
+        <button onclick="AdminAuth.closeLoginModal()" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-base transition-colors">
+          ✕
+        </button>
+      </div>
+
+      <form onsubmit="AdminAuth.handleLoginSubmit(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block font-display font-semibold text-sm text-skillet mb-1.5">
+            รหัสผ่านผู้ดูแลระบบ (Admin Password)
+          </label>
+          <input id="input-admin-password" type="password" required autocomplete="current-password"
+            placeholder="กรอกรหัสผ่าน Admin..."
+            class="w-full px-4 py-3 rounded-xl bg-white border border-amber-300 focus:border-chili-500 focus:ring-2 focus:ring-chili-500/20 outline-none font-mono text-sm" />
+        </div>
+
+        <div id="admin-login-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-display font-medium">
+          ❌ รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="AdminAuth.closeLoginModal()"
+            class="px-4 py-2.5 rounded-xl border border-amber-300 text-skillet font-display font-semibold text-sm hover:bg-parchment transition-colors">
+            ยกเลิก
+          </button>
+          <button type="submit"
+            class="btn-game btn-primary text-white font-display font-semibold px-6 py-2.5 rounded-xl text-sm">
+            ยืนยันเข้าสู่โหมด Admin
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== TURSO DB & GITHUB MODAL ==================== -->
+  <div id="db-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-skillet/60 backdrop-blur-sm p-4">
+    <div class="bg-cream border border-amber-200 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-pop">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-gradient-to-r from-skillet to-neutral-800 text-white flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 font-mono font-bold text-sm">
+            SQL
+          </div>
+          <div>
+            <h2 class="font-display font-bold text-lg leading-tight">เชื่อมต่อฐานข้อมูล Turso & GitHub</h2>
+            <p class="text-xs text-neutral-300">libSQL HTTP Pipeline API • พร้อมใช้งานบน GitHub Pages</p>
+          </div>
+        </div>
+        <button onclick="closeDbModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-lg transition-colors">
+          ✕
+        </button>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="flex border-b border-amber-200 bg-parchment px-4 pt-2 gap-2">
+        <button id="tab-btn-connect" onclick="switchDbTab('connect')" class="px-4 py-2 text-sm font-display font-semibold rounded-t-xl border-b-2 transition-colors">
+          🔌 เชื่อมต่อ Turso
+        </button>
+        <button id="tab-btn-guide" onclick="switchDbTab('guide')" class="px-4 py-2 text-sm font-display font-semibold rounded-t-xl border-b-2 transition-colors">
+          🐙 วิธีต่อผ่าน GitHub
+        </button>
+        <button id="tab-btn-schema" onclick="switchDbTab('schema')" class="px-4 py-2 text-sm font-display font-semibold rounded-t-xl border-b-2 transition-colors">
+          🗄️ โครงสร้าง SQL (4 ตาราง)
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto flex-1 space-y-5">
+        <!-- TAB 1: CONNECT -->
+        <div id="db-tab-connect" class="space-y-4">
+          <div id="db-connection-banner" class="p-4 rounded-2xl border flex items-start gap-3">
+            <!-- Filled dynamically -->
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block font-display font-semibold text-sm text-skillet mb-1">
+                Turso Database URL
+              </label>
+              <input id="input-turso-url" type="text" placeholder="libsql://cookbook-game-yourname.turso.io"
+                class="w-full px-4 py-2.5 rounded-xl bg-white border border-amber-300 focus:border-chili-500 focus:ring-2 focus:ring-chili-500/20 outline-none font-mono text-sm" />
+              <p class="text-xs text-amber-800/75 mt-1">รองรับทั้ง <code class="bg-amber-100 px-1 rounded">libsql://...</code> และ <code class="bg-amber-100 px-1 rounded">https://...</code> ระบบจะแปลงเป็น endpoint <code class="bg-amber-100 px-1 rounded">/v2/pipeline</code> อัตโนมัติ</p>
+            </div>
+
+            <div>
+              <label class="block font-display font-semibold text-sm text-skillet mb-1">
+                Turso Auth Token
+              </label>
+              <div class="relative">
+                <input id="input-turso-token" type="password" placeholder="eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9..."
+                  class="w-full px-4 py-2.5 pr-20 rounded-xl bg-white border border-amber-300 focus:border-chili-500 focus:ring-2 focus:ring-chili-500/20 outline-none font-mono text-sm" />
+                <button type="button" onclick="toggleTokenVisibility()" id="btn-toggle-token"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 text-xs font-display font-medium bg-parchment hover:bg-amber-200/70 rounded-lg text-skillet">
+                  แสดง
+                </button>
+              </div>
+              <p class="text-xs text-amber-800/75 mt-1">
+                🔒 ข้อมูลจะถูกบันทึกไว้ใน Browser (<code class="bg-amber-100 px-1 rounded">localStorage</code>) เพื่อความปลอดภัย ไม่ต้องฝัง Token ไว้ในโค้ดสาธารณะบน GitHub
+              </p>
+            </div>
+          </div>
+
+          <div id="turso-test-output" class="hidden p-3.5 rounded-xl text-sm font-mono"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <button onclick="handleConnectTurso()" id="btn-connect-turso"
+              class="btn-game btn-basil text-white font-display font-semibold px-4 py-3 rounded-xl text-sm flex items-center justify-center gap-2">
+              <span>⚡ ทดสอบและเชื่อมต่อ Turso</span>
+            </button>
+            <button onclick="handleInitTursoSchema()" id="btn-seed-turso"
+              class="btn-game btn-primary text-white font-display font-semibold px-4 py-3 rounded-xl text-sm flex items-center justify-center gap-2">
+              <span>🌱 สร้าง 4 ตาราง + ลงเมนูตั้งต้น</span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-amber-200/80">
+            <button onclick="switchToLocalMode()" class="text-xs font-display font-semibold text-amber-800 hover:text-chili-600 underline">
+              สลับกลับไปใช้ Local Demo DB (ออฟไลน์)
+            </button>
+            <button onclick="resetLocalDemoData()" class="text-xs font-display font-semibold text-neutral-500 hover:text-red-600 underline">
+              รีเซ็ตข้อมูล Local Demo
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: GITHUB + TURSO GUIDE -->
+        <div id="db-tab-guide" class="hidden space-y-4 text-sm leading-relaxed">
+          <div class="p-4 rounded-2xl bg-basil-50 border border-basil-500/25">
+            <h3 class="font-display font-bold text-basil-600 text-base mb-1">ขั้นตอนเชื่อมต่อ Turso ผ่าน GitHub (ทำเสร็จใน 5 นาที)</h3>
+            <p class="text-amber-950/80">Turso รองรับการล็อกอินด้วยบัญชี GitHub โดยตรง และไฟล์ <code class="bg-white px-1.5 py-0.5 rounded font-mono text-xs">index.html</code> นี้พร้อมนำไปขึ้น GitHub Pages ทันทีโดยไม่ต้องตั้งเซิร์ฟเวอร์เพิ่ม</p>
+          </div>
+
+          <ol class="space-y-3 list-decimal list-inside">
+            <li class="p-3.5 bg-white rounded-2xl border border-amber-200/80">
+              <span class="font-display font-bold text-skillet">สร้างฐานข้อมูลบน Turso ด้วยบัญชี GitHub</span>
+              <p class="text-xs sm:text-sm text-neutral-600 mt-1 ml-5">
+                ไปที่ <code class="bg-amber-50 px-1.5 py-0.5 rounded text-chili-600">turso.tech</code> → กด <b>Sign in with GitHub</b> → สร้าง Database ใหม่ชื่อ <code class="bg-amber-50 px-1 rounded">cookbook-game</code>
+              </p>
+            </li>
+            <li class="p-3.5 bg-white rounded-2xl border border-amber-200/80">
+              <span class="font-display font-bold text-skillet">รับ Database URL และ Auth Token</span>
+              <p class="text-xs sm:text-sm text-neutral-600 mt-1 ml-5">
+                ในหน้า Dashboard ของ Turso กดที่ฐานข้อมูล → คัดลอก <b>Database URL</b> (<code class="bg-amber-50 px-1 rounded">libsql://...turso.io</code>) และกดปุ่ม <b>Create Token</b> (เลือก Read & Write) เพื่อรับ Auth Token
+              </p>
+            </li>
+            <li class="p-3.5 bg-white rounded-2xl border border-amber-200/80">
+              <span class="font-display font-bold text-skillet">อัปโหลดไฟล์นี้ขึ้น GitHub Pages</span>
+              <p class="text-xs sm:text-sm text-neutral-600 mt-1 ml-5">
+                สร้าง Repository ใหม่บน GitHub (เช่น <code class="bg-amber-50 px-1 rounded">the-cookbook-game</code>) → อัปโหลดไฟล์นี้เป็นชื่อ <code class="bg-amber-50 px-1 rounded">index.html</code> → ไปที่ <b>Settings → Pages → Branch: main → Save</b> เพื่อเปิดลิงก์เว็บออนไลน์
+              </p>
+            </li>
+            <li class="p-3.5 bg-white rounded-2xl border border-amber-200/80">
+              <span class="font-display font-bold text-skillet">เชื่อมต่อและสร้างตารางอัตโนมัติ</span>
+              <p class="text-xs sm:text-sm text-neutral-600 mt-1 ml-5">
+                เปิดเว็บจาก GitHub Pages → คลิกปุ่มสถานะ DB มุมขวาบน → วาง URL และ Token → กด <b>"ทดสอบและเชื่อมต่อ Turso"</b> แล้วกด <b>"สร้าง 4 ตาราง + ลงเมนูตั้งต้น"</b> ข้อมูลเมนูและการเล่นทั้งหมดจะถูกดึงและบันทึกบน Turso Cloud ทันที!
+              </p>
+            </li>
+          </ol>
+
+          <div class="p-3.5 rounded-2xl bg-yolk-50 border border-yolk-400/40 text-xs text-amber-950">
+            <b>💡 เคล็ดลับสำหรับพรีเซนต์งาน:</b> หากต้องการให้ทุกคนที่เปิดลิงก์ GitHub Pages เชื่อมต่อ Turso อัตโนมัติโดยไม่ต้องกรอกเอง สามารถนำ URL และ Token (แบบจำกัดสิทธิ์หรือใช้ในงานทดลองเรียน) ไปใส่ในตัวแปร <code class="font-mono bg-white px-1 rounded">DEFAULT_TURSO_CONFIG</code> ด้านบนของโค้ด JavaScript ในไฟล์นี้ได้ครับ (ไม่แนะนำสำหรับระบบจริงที่มีข้อมูลลับ)
+          </div>
+        </div>
+
+        <!-- TAB 3: SQL SCHEMA -->
+        <div id="db-tab-schema" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <p class="text-xs sm:text-sm text-amber-950/80">ออกแบบครบทั้ง 4 ตารางตามใบงานออกแบบแอปและฐานข้อมูล:</p>
+            <button onclick="copySchemaSQL()" class="px-3 py-1.5 rounded-lg bg-skillet text-white text-xs font-display font-semibold hover:bg-neutral-700 transition-colors">
+              📋 คัดลอก SQL
+            </button>
+          </div>
+          <pre id="sql-schema-preview" class="p-4 rounded-2xl bg-skillet text-emerald-300 font-mono text-xs overflow-x-auto leading-relaxed"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION ==================== -->
+  <script>
+    /* =========================================================================
+       1. CONFIGURATION & DEFAULT DATABASE SCHEMA
+       =========================================================================
+       หากต้องการให้เว็บเชื่อม Turso อัตโนมัติเมื่อเปิดจาก GitHub Pages
+       สามารถใส่ค่าด้านล่างนี้ (หรือปล่อยว่างไว้แล้วกรอกผ่านหน้าต่างตั้งค่าในแอป)
+    */
+    const DEFAULT_TURSO_CONFIG = {
+      url: '',   // ตัวอย่าง: 'libsql://cookbook-game-username.turso.io'
+      token: '', // ตัวอย่าง: 'eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9...'
+    };
+
+    // การตั้งค่ารหัสผ่านสำหรับโหมดผู้ดูแลระบบ (Admin) สามารถเปลี่ยนรหัสผ่านได้ที่นี่
+    const ADMIN_CONFIG = {
+      password: 'admin1234',
+    };
+
+    const STORAGE_KEYS = {
+      TURSO_CONFIG: 'cookbook_turso_config_v1',
+      LOCAL_DB: 'cookbook_local_db_v1',
+      PLAYER_NAME: 'cookbook_player_name_v1',
+      SOUND_ENABLED: 'cookbook_sound_v1',
+      ADMIN_SESSION: 'cookbook_admin_unlocked_v1',
+    };
+
+    /* =========================================================================
+       1.5 ADMIN ACCESS CONTROL (ซ่อนส่วนจัดการฐานข้อมูลและเพิ่มสูตรเฉพาะ Admin)
+       ========================================================================= */
+    const AdminAuth = {
+      unlocked: false,
+      pendingAction: null,
+
+      init() {
+        try {
+          this.unlocked = sessionStorage.getItem(STORAGE_KEYS.ADMIN_SESSION) === 'true';
+        } catch (_) {
+          this.unlocked = false;
+        }
+        this.updateAdminUI();
+      },
+
+      isAdmin() {
+        return this.unlocked === true;
+      },
+
+      openLoginModal(onSuccess = null) {
+        if (this.isAdmin()) {
+          if (typeof onSuccess === 'function') onSuccess();
+          else openDbModal('connect');
+          return;
+        }
+        this.pendingAction = onSuccess;
+        const modal = document.getElementById('admin-login-modal');
+        const input = document.getElementById('input-admin-password');
+        const err = document.getElementById('admin-login-error');
+        if (err) err.classList.add('hidden');
+        if (input) input.value = '';
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          setTimeout(() => input && input.focus(), 60);
+        }
+      },
+
+      closeLoginModal() {
+        const modal = document.getElementById('admin-login-modal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+        this.pendingAction = null;
+      },
+
+      handleLoginSubmit(e) {
+        e.preventDefault();
+        const input = document.getElementById('input-admin-password');
+        const err = document.getElementById('admin-login-error');
+        const entered = (input?.value || '').trim();
+
+        if (entered === ADMIN_CONFIG.password) {
+          this.unlocked = true;
+          try {
+            sessionStorage.setItem(STORAGE_KEYS.ADMIN_SESSION, 'true');
+          } catch (_) {}
+          const nextAction = this.pendingAction;
+          this.closeLoginModal();
+          this.updateAdminUI();
+          DB.updateStatusUI();
+          SoundFX.correct();
+          showToast('เข้าสู่โหมดผู้ดูแลระบบ (Admin) สำเร็จ!', 'success');
+
+          if (typeof nextAction === 'function') {
+            nextAction();
+          } else {
+            if (State.view === 'home' || State.view === 'leaderboard' || State.view === 'summary') {
+              navigate(State.view);
+            }
+            openDbModal('connect');
+          }
+        } else {
+          SoundFX.wrong();
+          if (err) err.classList.remove('hidden');
+          if (input) {
+            input.value = '';
+            input.focus();
+          }
+        }
+      },
+
+      logout() {
+        this.unlocked = false;
+        try {
+          sessionStorage.removeItem(STORAGE_KEYS.ADMIN_SESSION);
+        } catch (_) {}
+        closeDbModal();
+        this.updateAdminUI();
+        DB.updateStatusUI();
+        showToast('ออกจากโหมดผู้ดูแลระบบแล้ว', 'info');
+        if (State.view === 'create') {
+          navigate('home');
+        } else if (State.view === 'home' || State.view === 'leaderboard' || State.view === 'summary') {
+          navigate(State.view);
+        }
+      },
+
+      updateAdminUI() {
+        const isAdm = this.isAdmin();
+        const navCreate = document.getElementById('nav-create');
+        const dbBtn = document.getElementById('db-status-btn');
+        const logoutBtn = document.getElementById('btn-admin-logout');
+        const footerLoginBtn = document.getElementById('footer-admin-login-btn');
+        const footerAdminLinks = document.getElementById('footer-admin-links');
+
+        if (navCreate) navCreate.classList.toggle('hidden', !isAdm);
+        if (dbBtn) {
+          dbBtn.classList.toggle('hidden', !isAdm);
+          dbBtn.classList.toggle('flex', isAdm);
+        }
+        if (logoutBtn) {
+          logoutBtn.classList.toggle('hidden', !isAdm);
+          logoutBtn.classList.toggle('flex', isAdm);
+        }
+        if (footerLoginBtn) footerLoginBtn.classList.toggle('hidden', isAdm);
+        if (footerAdminLinks) {
+          footerAdminLinks.classList.toggle('hidden', !isAdm);
+          footerAdminLinks.classList.toggle('flex', isAdm);
+        }
+      },
+    };
+
+    /* =========================================================================
+       2. SQL SCHEMA (4 TABLES) & DEFAULT THAI RECIPES SEED DATA
+       ========================================================================= */
+    const SCHEMA_STATEMENTS = [
+      `CREATE TABLE IF NOT EXISTS recipes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  english_name TEXT,
+  description TEXT,
+  difficulty TEXT DEFAULT 'ง่าย',
+  cook_time_min INTEGER DEFAULT 10,
+  category TEXT DEFAULT 'อาหารจานเดียว',
+  icon_key TEXT DEFAULT 'custom',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);`,
+      `CREATE TABLE IF NOT EXISTS ingredients_tools (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id INTEGER NOT NULL,
+  item_type TEXT NOT NULL CHECK(item_type IN ('ingredient', 'tool')),
+  name TEXT NOT NULL,
+  amount TEXT,
+  FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE
+);`,
+      `CREATE TABLE IF NOT EXISTS cooking_steps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id INTEGER NOT NULL,
+  step_order INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  instruction TEXT NOT NULL,
+  chef_tip TEXT,
+  hint TEXT,
+  is_distractor INTEGER DEFAULT 0,
+  phase_emoji TEXT DEFAULT '🍳',
+  FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE
+);`,
+      `CREATE TABLE IF NOT EXISTS gameplay_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  player_name TEXT NOT NULL,
+  recipe_id INTEGER,
+  recipe_name TEXT NOT NULL,
+  game_mode TEXT DEFAULT 'guided',
+  score INTEGER NOT NULL,
+  accuracy INTEGER NOT NULL,
+  correct_count INTEGER DEFAULT 0,
+  wrong_count INTEGER DEFAULT 0,
+  hints_used INTEGER DEFAULT 0,
+  status TEXT,
+  played_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE SET NULL
+);`,
+    ];
+
+    const SEED_RECIPES = [
+      {
+        id: 1,
+        name: 'ไข่เจียวหมูสับ',
+        english_name: 'Thai Minced Pork Omelette',
+        description: 'เมนูพื้นฐานสุดคลาสสิก ฝึกจังหวะการตีไข่ การตั้งน้ำมันให้ร้อนจัด และการทอดให้กรอบนอกนุ่มในไม่อมน้ำมัน',
+        difficulty: 'ง่าย',
+        cook_time_min: 10,
+        category: 'เมนูทอด',
+        icon_key: 'omelette',
+        ingredients: [
+          { name: 'ไข่ไก่', amount: '2 ฟอง' },
+          { name: 'หมูสับ', amount: '50 กรัม' },
+          { name: 'น้ำปลา', amount: '1 ช้อนชา' },
+          { name: 'น้ำมันพืช (สำหรับทอด)', amount: '4 ช้อนโต๊ะ' },
+          { name: 'ต้นหอมซอย', amount: '1 ช้อนโต๊ะ' },
+        ],
+        tools: [
+          { name: 'ชามผสมและส้อม', amount: '1 ชุด' },
+          { name: 'กระทะก้นลึก', amount: '1 ใบ' },
+          { name: 'ตะหลิว', amount: '1 อัน' },
+        ],
+        steps: [
+          {
+            step_order: 1,
+            title: 'ตอกไข่ใส่ชาม ปรุงรส และตีให้ขึ้นฟู',
+            instruction: 'ตอกไข่ไก่ใส่ชาม ใส่หมูสับ น้ำปลา และต้นหอมซอย ใช้ส้อมตีให้เข้ากันจนมีฟองอากาศเล็กน้อย',
+            chef_tip: 'การตีไข่ให้มีฟองอากาศช่วยให้ไข่เจียวฟูและนุ่มเมื่อโดนน้ำมันร้อน',
+            hint: 'ก่อนนำลงกระทะ เราต้องเตรียมและผสมส่วนผสมในชามให้พร้อมก่อน',
+            is_distractor: 0,
+            phase_emoji: '🥣',
+          },
+          {
+            step_order: 2,
+            title: 'ตั้งกระทะใส่น้ำมันและรอจนน้ำมันร้อนจัด',
+            instruction: 'เปิดไฟกลางค่อนแรง ใส่น้ำมันพืชลงกระทะ รอจนน้ำมันร้อนมีควันบางๆ',
+            chef_tip: 'น้ำมันต้องร้อนพอดี ไข่เจียวจะฟูทันทีและไม่อมน้ำมัน',
+            hint: 'ต้องทำให้น้ำมันพร้อมก่อนเทไข่ลงไป',
+            is_distractor: 0,
+            phase_emoji: '🔥',
+          },
+          {
+            step_order: 3,
+            title: 'เทไข่ลงกระทะแล้วทอดจนด้านล่างเหลืองกรอบ',
+            instruction: 'เทไข่ที่ตีไว้ลงกลางกระทะ ปล่อยให้ไข่เซ็ตตัวและขอบเริ่มเหลืองทอง',
+            chef_tip: 'ยกชามสูงเล็กน้อยตอนเทไข่ จะช่วยให้ไข่กระจายตัวฟูสวยมากขึ้น',
+            hint: 'เมื่อน้ำมันร้อนได้ที่แล้ว ขั้นต่อไปคือการนำไข่ลงทอด',
+            is_distractor: 0,
+            phase_emoji: '🍳',
+          },
+          {
+            step_order: 4,
+            title: 'กลับด้านไข่เจียว ทอดต่อจนสุกทั่วแล้วตักเสิร์ฟ',
+            instruction: 'ใช้ตะหลิวพลิกกลับด้าน ทอดต่อจนเหลืองกรอบทั้งสองด้าน ตักขึ้นสะเด็ดน้ำมันและเสิร์ฟร้อนๆ',
+            chef_tip: 'เร่งไฟแรงสั้นๆ 5 วินาทีก่อนตักขึ้น ช่วยไล่น้ำมันส่วนเกินออกจากไข่เจียวได้ดี',
+            hint: 'ขั้นตอนสุดท้ายคือทำให้สุกทั้งสองด้านและนำขึ้นจากกระทะ',
+            is_distractor: 0,
+            phase_emoji: '🍽️',
+          },
+          {
+            step_order: 0,
+            title: 'เทไข่ลงในน้ำมันที่ยังเย็นอยู่แล้วค่อยเปิดไฟ',
+            instruction: 'ใส่ไข่ลงกระทะพร้อมน้ำมันตั้งแต่ยังไม่เปิดเตาแล้วค่อยๆ อุ่นไฟอ่อน',
+            chef_tip: 'ตัวหลอก! การเทไข่ลงน้ำมันเย็นจะทำให้ไข่ติดกระทะ แบน และอมน้ำมันมาก',
+            hint: '',
+            is_distractor: 1,
+            phase_emoji: '⚠️',
+          },
+        ],
+      },
+      {
+        id: 2,
+        name: 'ผัดกะเพราหมูสับ',
+        english_name: 'Stir-Fried Basil Minced Pork',
+        description: 'เมนูยอดฮิตประจำชาติ เรียนรู้การเจียวพริกกระเทียมให้หอมฉุน การปรุงรสกลมกล่อม และจังหวะใส่ใบกะเพรา',
+        difficulty: 'ง่าย',
+        cook_time_min: 12,
+        category: 'เมนูผัด',
+        icon_key: 'krapao',
+        ingredients: [
+          { name: 'หมูสับ', amount: '150 กรัม' },
+          { name: 'พริกจินดาและกระเทียมโขลก', amount: '1.5 ช้อนโต๊ะ' },
+          { name: 'ใบกะเพราเด็ดล้างสะอาด', amount: '1 กำมือ' },
+          { name: 'ซอสหอยนางรมและซีอิ๊วขาว', amount: 'อย่างละ 1 ช้อนโต๊ะ' },
+          { name: 'น้ำตาลทราย', amount: '1/2 ช้อนชา' },
+        ],
+        tools: [
+          { name: 'ครกและสาก (สำหรับโขลกพริกกระเทียม)', amount: '1 ชุด' },
+          { name: 'กระทะและตะหลิว', amount: '1 ชุด' },
+        ],
+        steps: [
+          {
+            step_order: 1,
+            title: 'โขลกพริกและกระเทียมพอหยาบเตรียมไว้',
+            instruction: 'นำกระเทียมไทยและพริกสดมาโขลกหยาบๆ เพื่อให้น้ำมันหอมระเหยออกมาเต็มที่',
+            chef_tip: 'โขลกแค่พอหยาบจะหอมกว่าปั่นละเอียด และให้สัมผัสที่อร่อยกว่า',
+            hint: 'เริ่มจากการเตรียมเครื่องสมุนไพรที่จะใช้ผัดให้หอม',
+            is_distractor: 0,
+            phase_emoji: '🧄',
+          },
+          {
+            step_order: 2,
+            title: 'ตั้งกระทะใส่น้ำมัน ผัดพริกกระเทียมจนหอม',
+            instruction: 'ใส่น้ำมันเล็กน้อย ใช้ไฟกลาง ผัดพริกกระเทียมโขลกจนเริ่มเหลืองและมีกลิ่นหอม',
+            chef_tip: 'ระวังอย่าใช้ไฟแรงเกินไปตอนเจียวกระเทียม เพราะจะไหม้และมีรสขม',
+            hint: 'นำเครื่องที่โขลกไว้ลงผัดในกระทะเพื่อเปิดกลิ่นหอม',
+            is_distractor: 0,
+            phase_emoji: '🔥',
+          },
+          {
+            step_order: 3,
+            title: 'ใส่หมูสับลงรวนจนสุกและกระจายตัว',
+            instruction: 'ใส่หมูสับลงไปผัด ใช้ตะหลิวยีไม่ให้จับตัวเป็นก้อน ผัดจนหมูเริ่มสุก',
+            chef_tip: 'ผัดหมูให้เกือบสุกก่อนปรุงรส จะทำให้เนื้อหมูดูดซึมซอสได้ดีและไม่คาว',
+            hint: 'เมื่อพริกกระเทียมหอมแล้ว ให้ใส่เนื้อสัตว์หลักลงไปผัด',
+            is_distractor: 0,
+            phase_emoji: '🥩',
+          },
+          {
+            step_order: 4,
+            title: 'ปรุงรสด้วยซอสหอยนางรม ซีอิ๊ว และน้ำตาล',
+            instruction: 'ใส่เครื่องปรุงรสและเติมน้ำเปล่าหรือน้ำซุปเล็กน้อย ผัดคลุกเคล้าให้เข้าเนื้อ',
+            chef_tip: 'เหยาะซีอิ๊วดำหวานเล็กน้อยจะช่วยเพิ่มสีสันให้น่ารับประทานยิ่งขึ้น',
+            hint: 'เมื่อหมูสุกแล้ว ได้เวลาเติมรสชาติเค็ม หวาน กลมกล่อม',
+            is_distractor: 0,
+            phase_emoji: '🧂',
+          },
+          {
+            step_order: 5,
+            title: 'ใส่ใบกะเพรา ผัดเร็วๆ แล้วปิดไฟตักเสิร์ฟ',
+            instruction: 'เร่งไฟแรง ใส่ใบกะเพราลงคลุก 2-3 ครั้งพอสลดแล้วปิดไฟทันที',
+            chef_tip: 'ใส่ใบกะเพราเป็นขั้นตอนสุดท้ายเพื่อให้ใบยังเขียวสดและกลิ่นหอมฟุ้งไม่ดำคล้ำ',
+            hint: 'พระเอกของเมนูที่ให้กลิ่นหอมต้องใส่หลังสุดก่อนปิดเตา',
+            is_distractor: 0,
+            phase_emoji: '🌿',
+          },
+          {
+            step_order: 0,
+            title: 'ใส่ใบกะเพราลงทอดเป็นอันดับแรกตั้งแต่เริ่มตั้งกระทะ',
+            instruction: 'ผัดใบกะเพราในน้ำมันนาน 5 นาทีก่อนใส่พริกกระเทียมและหมูสับ',
+            chef_tip: 'ตัวหลอก! การผัดใบกะเพรานานตั้งแต่ต้นจะทำให้ใบดำ เละ และเสียกลิ่นหอมสดชื่น',
+            hint: '',
+            is_distractor: 1,
+            phase_emoji: '⚠️',
+          },
+        ],
+      },
+      {
+        id: 3,
+        name: 'ข้าวผัดไข่',
+        english_name: 'Thai Egg Fried Rice',
+        description: 'ฝึกเทคนิคการผัดข้าวให้เรียงเม็ดสวยไม่แฉะ การยีไข่ให้เคลือบเม็ดข้าว และการใช้ไฟแรงให้มีกลิ่นหอมกระทะ',
+        difficulty: 'ปานกลาง',
+        cook_time_min: 15,
+        category: 'อาหารจานเดียว',
+        icon_key: 'friedrice',
+        ingredients: [
+          { name: 'ข้าวสวยแช่เย็น (ร่วนไม่แฉะ)', amount: '1.5 ถ้วย' },
+          { name: 'ไข่ไก่', amount: '2 ฟอง' },
+          { name: 'กระเทียมสับ', amount: '1 ช้อนโต๊ะ' },
+          { name: 'ซีอิ๊วขาวและน้ำตาลทราย', amount: 'ตามชอบ' },
+          { name: 'ต้นหอมซอยและพริกไทยป่น', amount: '1 ช้อนโต๊ะ' },
+        ],
+        tools: [
+          { name: 'กระทะเหล็กหรือกระทะก้นลึก', amount: '1 ใบ' },
+          { name: 'ตะหลิว', amount: '1 อัน' },
+        ],
+        steps: [
+          {
+            step_order: 1,
+            title: 'เจียวกระเทียมสับในน้ำมันจนหอมเหลือง',
+            instruction: 'ตั้งกระทะไฟกลาง ใส่น้ำมันเล็กน้อยแล้วเจียวกระเทียมสับพอเริ่มเหลืองหอม',
+            chef_tip: 'เริ่มด้วยน้ำมันน้อยๆ เพื่อให้ข้าวผัดแห้งร่วน ไม่มันเยิ้ม',
+            hint: 'เริ่มต้นด้วยการสร้างกลิ่นหอมพื้นฐานในกระทะ',
+            is_distractor: 0,
+            phase_emoji: '🧄',
+          },
+          {
+            step_order: 2,
+            title: 'ตอกไข่ลงกระทะ ยีพอสุกเป็นชิ้นเล็กๆ',
+            instruction: 'ตอกไข่ไก่ลงไป รอให้ไข่ขาวเริ่มเซ็ตตัวเล็กน้อยแล้วยีให้กระจายตัว',
+            chef_tip: 'รอให้ไข่เซ็ตตัวสัก 5 วินาทีก่อนยี จะได้ไข่เป็นชิ้นสวยและมีกลิ่นหอมไข่คั่ว',
+            hint: 'ใส่ไข่ลงไปผัดก่อนลงข้าวเพื่อให้ไข่สุกหอม',
+            is_distractor: 0,
+            phase_emoji: '🥚',
+          },
+          {
+            step_order: 3,
+            title: 'ใส่ข้าวสวยเย็นลงผัดและยีเม็ดข้าวให้ร่วน',
+            instruction: 'ใส่ข้าวสวยลงไป ใช้หลังตะหลิวกดเบาๆ ยีข้าวที่จับก้อนให้แตกเรียงเม็ด',
+            chef_tip: 'ข้าวหุงค้างคืนแช่ตู้เย็นจะมีความชื้นน้อย ทำให้ผัดแล้วร่วนสวยไม่จับเป็นก้อน',
+            hint: 'นำวัตถุดิบหลักอย่างข้าวสวยลงไปคลุกกับไข่ในกระทะ',
+            is_distractor: 0,
+            phase_emoji: '🍚',
+          },
+          {
+            step_order: 4,
+            title: 'ปรุงรสขอบกระทะแล้วผัดไฟแรงให้หอม',
+            instruction: 'เหยาะซีอิ๊วขาวบริเวณขอบกระทะ เติมน้ำตาลเล็กน้อย เร่งไฟแรงผัดให้เม็ดข้าวดีดตัว',
+            chef_tip: 'การเหยาะซีอิ๊วลงขอบกระทะที่ร้อนจัดจะทำให้เกิดกลิ่นหอมกระทะแบบร้านอาหาร',
+            hint: 'เติมเครื่องปรุงรสแล้วเร่งไฟเพื่อผัดให้เข้ากันทั่วถึง',
+            is_distractor: 0,
+            phase_emoji: '🔥',
+          },
+          {
+            step_order: 5,
+            title: 'โรยต้นหอมซอยและพริกไทยป่น คลุกแล้วเสิร์ฟ',
+            instruction: 'ปิดไฟ โรยต้นหอมซอยและพริกไทยป่น คลุกเคล้าเบาๆ ตักใส่จานเสิร์ฟคู่แตงกวาและมะนาว',
+            chef_tip: 'ใส่ต้นหอมตอนท้ายเพื่อให้ยังกรอบสดและสีเขียวตัดกับข้าวสีเหลืองทอง',
+            hint: 'ขั้นตอนปิดท้ายเพื่อเพิ่มความหอมและสีสันก่อนเสิร์ฟ',
+            is_distractor: 0,
+            phase_emoji: '🍽️',
+          },
+          {
+            step_order: 0,
+            title: 'เติมน้ำเปล่าครึ่งแก้วลงไปต้มกับข้าวในกระทะ',
+            instruction: 'เทน้ำลงไปท่วมข้าวแล้วเคี่ยวไฟอ่อนจนข้าวนิ่มเละเหมือนข้าวต้ม',
+            chef_tip: 'ตัวหลอก! การเติมน้ำมากเกินไปจะทำให้ข้าวผัดแฉะเป็นก้อน ไม่เรียงเม็ด',
+            hint: '',
+            is_distractor: 1,
+            phase_emoji: '⚠️',
+          },
+        ],
+      },
+      {
+        id: 4,
+        name: 'ต้มยำกุ้งน้ำข้น',
+        english_name: 'Creamy Tom Yum Goong',
+        description: 'เมนูต้มระดับโลก ฝึกการต้มเครื่องสมุนไพรให้หอม จังหวะใส่กุ้งไม่ให้เนื้อแข็ง และการปรุงรสมะนาวหลังปิดไฟ',
+        difficulty: 'ท้าทาย',
+        cook_time_min: 20,
+        category: 'เมนูต้ม/แกง',
+        icon_key: 'tomyum',
+        ingredients: [
+          { name: 'กุ้งสดแกะเปลือกผ่าหลัง', amount: '250 กรัม' },
+          { name: 'ข่า ตะไคร้ ใบมะกรูดฉีก', amount: '1 ชุดเครื่องต้มยำ' },
+          { name: 'เห็ดฟางผ่าครึ่ง', amount: '100 กรัม' },
+          { name: 'น้ำพริกเผาและนมข้นจืด', amount: '2 ช้อนโต๊ะ / 1/2 ถ้วย' },
+          { name: 'น้ำปลา น้ำมะนาว และพริกบุบ', amount: 'ปรุงรสตามชอบ' },
+        ],
+        tools: [
+          { name: 'หม้อต้ม', amount: '1 ใบ' },
+          { name: 'ทัพพีและมีดเขียง', amount: '1 ชุด' },
+        ],
+        steps: [
+          {
+            step_order: 1,
+            title: 'ต้มน้ำเดือดแล้วใส่ข่า ตะไคร้ ใบมะกรูด',
+            instruction: 'ตั้งหม้อต้มน้ำซุปให้เดือด ใส่ข่าหั่นแว่น ตะไคร้บุบ และใบมะกรูดฉีก ต้มให้กลิ่นสมุนไพรออกเต็มที่',
+            chef_tip: 'ใส่สมุนไพรตอนน้ำเดือดจัดจะช่วยดึงน้ำมันหอมระเหยออกมาได้ดีและไม่เหม็นเขียว',
+            hint: 'เริ่มจากการทำน้ำซุปให้หอมด้วยเครื่องสมุนไพรต้มยำ',
+            is_distractor: 0,
+            phase_emoji: '🌿',
+          },
+          {
+            step_order: 2,
+            title: 'ใส่เห็ดฟางและละลายน้ำพริกเผาลงในหม้อ',
+            instruction: 'ใส่เห็ดฟางลงต้มพอสุก ตามด้วยน้ำพริกเผาคนให้ละลายเข้ากับน้ำซุป',
+            chef_tip: 'ละลายน้ำพริกเผาก่อนใส่กุ้งจะช่วยให้สีน้ำซุปแดงส้มสวยงามและรสชาติเข้าเนื้อ',
+            hint: 'ต่อจากสมุนไพร ให้ใส่ผัก/เห็ดที่สุกยากกว่ากุ้ง และเพิ่มความเข้มข้นด้วยน้ำพริกเผา',
+            is_distractor: 0,
+            phase_emoji: '🍄',
+          },
+          {
+            step_order: 3,
+            title: 'ใส่กุ้งสดและเติมนมข้นจืด ต้มพอสุกเด้ง',
+            instruction: 'ใส่กุ้งสดลงไป รอจนกุ้งเปลี่ยนเป็นสีส้มอมชมพู แล้วเติมนมข้นจืดคนเบาๆ',
+            chef_tip: 'อย่าต้มกุ้งนานเกิน 1-2 นาที เพราะเนื้อกุ้งจะหดแข็งและไม่หวานเด้ง',
+            hint: 'เนื้อสัตว์สุกไวอย่างกุ้งและส่วนผสมที่ทำให้น้ำข้นควรใส่ในจังหวะนี้',
+            is_distractor: 0,
+            phase_emoji: '🦐',
+          },
+          {
+            step_order: 4,
+            title: 'ปรุงรสด้วยน้ำปลาและพริกบุบ แล้วปิดไฟ',
+            instruction: 'ปรุงรสเค็มด้วยน้ำปลา ใส่พริกขี้หนูบุบ จากนั้นปิดเตาไฟก่อนขั้นตอนสุดท้าย',
+            chef_tip: 'การปิดไฟก่อนใส่มะนาวเป็นกฎทองของต้มยำไทย เพื่อป้องกันน้ำซุปขม',
+            hint: 'ปรุงรสเค็ม-เผ็ดให้เรียบร้อย แล้วปิดไฟเตรียมพร้อมสำหรับรสเปรี้ยว',
+            is_distractor: 0,
+            phase_emoji: '🌶️',
+          },
+          {
+            step_order: 5,
+            title: 'บีบน้ำมะนาวสดและโรยผักชีฝรั่งหลังปิดไฟ',
+            instruction: 'เติมน้ำมะนาวสดลงในหม้อที่ปิดไฟแล้ว โรยผักชีฝรั่งซอย ชิมรสเปรี้ยวเผ็ดเค็มแล้วตักเสิร์ฟ',
+            chef_tip: 'ความร้อนที่หลงเหลืออยู่จะช่วยชูกลิ่นมะนาวสดให้หอมฟุ้งโดยไม่ทำให้ขม',
+            hint: 'รสเปรี้ยวจากมะนาวสดต้องใส่หลังสุดเมื่อปิดไฟแล้วเท่านั้น',
+            is_distractor: 0,
+            phase_emoji: '🍋',
+          },
+          {
+            step_order: 0,
+            title: 'บีบน้ำมะนาวลงต้มตั้งแต่น้ำเริ่มเดือดเป็นเวลา 10 นาที',
+            instruction: 'ใส่น้ำมะนาวลงหม้อพร้อมข่าตะไคร้แล้วเคี่ยวไฟแรงนานๆ',
+            chef_tip: 'ตัวหลอก! การต้มน้ำมะนาวด้วยความร้อนสูงนานๆ จะทำให้เสียกลิ่นหอมและเกิดรสขมทันที',
+            hint: '',
+            is_distractor: 1,
+            phase_emoji: '⚠️',
+          },
+        ],
+      },
+    ];
+
+    /* =========================================================================
+       3. WEB AUDIO SOUND EFFECTS ENGINE (Zero external audio files)
+       ========================================================================= */
+    const SoundFX = {
+      enabled: true,
+      ctx: null,
+
+      init() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEYS.SOUND_ENABLED);
+          if (saved !== null) this.enabled = saved === 'true';
+        } catch (_) {}
+      },
+
+      getContext() {
+        if (!this.enabled) return null;
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return this.ctx;
+        } catch (_) {
+          return null;
+        }
+      },
+
+      playTone(freq, duration, type = 'sine', volume = 0.08, delay = 0) {
+        const ctx = this.getContext();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (_) {}
+      },
+
+      pickup() {
+        this.playTone(480, 0.07, 'triangle', 0.07);
+      },
+
+      drop() {
+        this.playTone(320, 0.08, 'sine', 0.07);
+      },
+
+      correct() {
+        this.playTone(523.25, 0.12, 'triangle', 0.09, 0);
+        this.playTone(659.25, 0.14, 'triangle', 0.09, 0.09);
+        this.playTone(783.99, 0.18, 'triangle', 0.09, 0.18);
+      },
+
+      wrong() {
+        this.playTone(240, 0.14, 'sawtooth', 0.06, 0);
+        this.playTone(190, 0.2, 'sawtooth', 0.06, 0.12);
+      },
+
+      win() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => this.playTone(n, 0.22, 'triangle', 0.1, i * 0.1));
+      },
+    };
+
+    /* =========================================================================
+       4. DUAL-MODE DATABASE LAYER (TURSO HTTP PIPELINE + LOCALSTORAGE FALLBACK)
+       ========================================================================= */
+    const DB = {
+      mode: 'local', // 'turso' | 'local'
+      tursoUrl: '',
+      tursoToken: '',
+
+      init() {
+        // โหลดการตั้งค่า Turso จาก localStorage หรือค่าเริ่มต้นในโค้ด
+        let saved = null;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.TURSO_CONFIG);
+          if (raw) saved = JSON.parse(raw);
+        } catch (_) {}
+
+        if (saved && saved.url && saved.token && saved.mode === 'turso') {
+          this.tursoUrl = saved.url;
+          this.tursoToken = saved.token;
+          this.mode = 'turso';
+        } else if (DEFAULT_TURSO_CONFIG.url && DEFAULT_TURSO_CONFIG.token) {
+          this.tursoUrl = DEFAULT_TURSO_CONFIG.url;
+          this.tursoToken = DEFAULT_TURSO_CONFIG.token;
+          this.mode = 'turso';
+        } else {
+          this.mode = 'local';
+          if (saved) {
+            this.tursoUrl = saved.url || '';
+            this.tursoToken = saved.token || '';
+          }
+        }
+
+        this.ensureLocalSeed();
+        this.updateStatusUI();
+      },
+
+      normalizeTursoEndpoint(rawUrl) {
+        let clean = (rawUrl || '').trim();
+        if (!clean) return '';
+        if (clean.startsWith('libsql://')) {
+          clean = 'https://' + clean.slice('libsql://'.length);
+        } else if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
+          clean = 'https://' + clean;
+        }
+        clean = clean.replace(/\/+$/, '');
+        if (!clean.endsWith('/v2/pipeline')) {
+          clean += '/v2/pipeline';
+        }
+        return clean;
+      },
+
+      encodeTursoArg(val) {
+        if (val === null || val === undefined) {
+          return { type: 'null' };
+        }
+        if (typeof val === 'number') {
+          if (Number.isInteger(val)) {
+            return { type: 'integer', value: String(val) };
+          }
+          return { type: 'float', value: val };
+        }
+        return { type: 'text', value: String(val) };
+      },
+
+      parseTursoRows(resultObj) {
+        if (!resultObj || !resultObj.cols || !resultObj.rows) return [];
+        const cols = resultObj.cols.map(c => c.name);
+        return resultObj.rows.map(row => {
+          const obj = {};
+          row.forEach((cell, i) => {
+            if (!cell || cell.type === 'null') {
+              obj[cols[i]] = null;
+            } else if (cell.type === 'integer') {
+              obj[cols[i]] = parseInt(cell.value, 10);
+            } else if (cell.type === 'float') {
+              obj[cols[i]] = parseFloat(cell.value);
+            } else {
+              obj[cols[i]] = cell.value;
+            }
+          });
+          return obj;
+        });
+      },
+
+      // ส่ง SQL Batch ไปที่ Turso HTTP v2 Pipeline
+      async tursoPipeline(statements, customUrl = null, customToken = null) {
+        const endpoint = this.normalizeTursoEndpoint(customUrl || this.tursoUrl);
+        const token = (customToken || this.tursoToken || '').trim();
+        if (!endpoint || !token) {
+          throw new Error('กรุณากรอก Turso Database URL และ Auth Token');
+        }
+
+        const requests = statements.map(st => ({
+          type: 'execute',
+          stmt: {
+            sql: st.sql,
+            args: (st.args || []).map(a => this.encodeTursoArg(a)),
+          },
+        }));
+        requests.push({ type: 'close' });
+
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ requests }),
+        });
+
+        if (!resp.ok) {
+          const text = await resp.text().catch(() => '');
+          throw new Error(`Turso HTTP ${resp.status}: ${text || resp.statusText}`);
+        }
+
+        const data = await resp.json();
+        if (!data || !Array.isArray(data.results)) {
+          throw new Error('รูปแบบผลลัพธ์จาก Turso ไม่ถูกต้อง');
+        }
+
+        const parsed = [];
+        for (let i = 0; i < statements.length; i++) {
+          const r = data.results[i];
+          if (!r || r.type === 'error') {
+            throw new Error(r?.error?.message || 'เกิดข้อผิดพลาดในการรัน SQL บน Turso');
+          }
+          const res = r.response?.result || {};
+          parsed.push({
+            rows: this.parseTursoRows(res),
+            lastInsertRowid: res.last_insert_rowid ? parseInt(res.last_insert_rowid, 10) : null,
+            affectedRows: res.affected_row_count || 0,
+          });
+        }
+        return parsed;
+      },
+
+      async tursoQuery(sql, args = []) {
+        const [first] = await this.tursoPipeline([{ sql, args }]);
+        return first;
+      },
+
+      // สร้างตารางทั้ง 4 ตาราง และลงข้อมูลตั้งต้นลง Turso หากยังไม่มีเมนู
+      async initAndSeedTurso(customUrl = null, customToken = null) {
+        const createStmts = SCHEMA_STATEMENTS.map(sql => ({ sql, args: [] }));
+        await this.tursoPipeline(createStmts, customUrl, customToken);
+
+        const countRes = await this.tursoPipeline(
+          [{ sql: 'SELECT COUNT(*) AS cnt FROM recipes', args: [] }],
+          customUrl,
+          customToken
+        );
+        const existingCount = countRes[0]?.rows[0]?.cnt || 0;
+        if (existingCount > 0) {
+          return { seeded: false, existingCount };
+        }
+
+        // Insert 4 default Thai recipes along with ingredients, tools, and steps
+        for (const r of SEED_RECIPES) {
+          const [insRecipe] = await this.tursoPipeline(
+            [{
+              sql: `INSERT INTO recipes (name, english_name, description, difficulty, cook_time_min, category, icon_key)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              args: [r.name, r.english_name, r.description, r.difficulty, r.cook_time_min, r.category, r.icon_key],
+            }],
+            customUrl,
+            customToken
+          );
+          const recipeId = insRecipe.lastInsertRowid;
+
+          const childStmts = [];
+          r.ingredients.forEach(item => {
+            childStmts.push({
+              sql: `INSERT INTO ingredients_tools (recipe_id, item_type, name, amount) VALUES (?, 'ingredient', ?, ?)`,
+              args: [recipeId, item.name, item.amount],
+            });
+          });
+          r.tools.forEach(item => {
+            childStmts.push({
+              sql: `INSERT INTO ingredients_tools (recipe_id, item_type, name, amount) VALUES (?, 'tool', ?, ?)`,
+              args: [recipeId, item.name, item.amount],
+            });
+          });
+          r.steps.forEach(st => {
+            childStmts.push({
+              sql: `INSERT INTO cooking_steps (recipe_id, step_order, title, instruction, chef_tip, hint, is_distractor, phase_emoji)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+              args: [recipeId, st.step_order, st.title, st.instruction, st.chef_tip, st.hint, st.is_distractor, st.phase_emoji],
+            });
+          });
+
+          if (childStmts.length > 0) {
+            await this.tursoPipeline(childStmts, customUrl, customToken);
+          }
+        }
+        return { seeded: true, count: SEED_RECIPES.length };
+      },
+
+      // ---------- LOCAL FALLBACK DB (LocalStorage) ----------
+      ensureLocalSeed() {
+        try {
+          const existing = localStorage.getItem(STORAGE_KEYS.LOCAL_DB);
+          if (!existing) {
+            const initialData = {
+              nextRecipeId: SEED_RECIPES.length + 1,
+              nextLogId: 1,
+              recipes: JSON.parse(JSON.stringify(SEED_RECIPES)),
+              gameplay_logs: [],
+            };
+            localStorage.setItem(STORAGE_KEYS.LOCAL_DB, JSON.stringify(initialData));
+          }
+        } catch (_) {}
+      },
+
+      readLocal() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_DB);
+          if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return {
+          nextRecipeId: SEED_RECIPES.length + 1,
+          nextLogId: 1,
+          recipes: JSON.parse(JSON.stringify(SEED_RECIPES)),
+          gameplay_logs: [],
+        };
+      },
+
+      writeLocal(data) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.LOCAL_DB, JSON.stringify(data));
+        } catch (_) {}
+      },
+
+      saveConfig(mode, url, token) {
+        this.mode = mode;
+        this.tursoUrl = url;
+        this.tursoToken = token;
+        try {
+          localStorage.setItem(STORAGE_KEYS.TURSO_CONFIG, JSON.stringify({ mode, url, token }));
+        } catch (_) {}
+        this.updateStatusUI();
+      },
+
+      updateStatusUI() {
+        const btn = document.getElementById('db-status-btn');
+        const dot = document.getElementById('db-status-dot');
+        const label = document.getElementById('db-status-label');
+        if (!btn || !dot || !label) return;
+
+        const vis = AdminAuth.isAdmin() ? 'flex' : 'hidden';
+
+        if (this.mode === 'turso') {
+          btn.className = `${vis} items-center gap-2 px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-display font-semibold transition-all shadow-sm hover:bg-emerald-100`;
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+          label.textContent = 'Turso Cloud DB';
+        } else {
+          btn.className = `${vis} items-center gap-2 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs sm:text-sm font-display font-semibold transition-all shadow-sm hover:bg-amber-100`;
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+          label.textContent = 'Local Demo DB';
+        }
+      },
+
+      // ---------- HIGH-LEVEL DATA METHODS (Used by UI) ----------
+      async getRecipes() {
+        if (this.mode === 'turso') {
+          try {
+            const res = await this.tursoQuery(`
+              SELECT r.*,
+                (SELECT COUNT(*) FROM cooking_steps cs WHERE cs.recipe_id = r.id AND cs.is_distractor = 0) AS step_count
+              FROM recipes r
+              ORDER BY r.id ASC
+            `);
+            return res.rows;
+          } catch (err) {
+            if (AdminAuth.isAdmin()) {
+              showToast('เชื่อมต่อ Turso ไม่สำเร็จ กำลังแสดงข้อมูล Local ชั่วคราว: ' + err.message, 'error');
+            }
+          }
+        }
+        const local = this.readLocal();
+        return local.recipes.map(r => ({
+          id: r.id,
+          name: r.name,
+          english_name: r.english_name,
+          description: r.description,
+          difficulty: r.difficulty,
+          cook_time_min: r.cook_time_min,
+          category: r.category,
+          icon_key: r.icon_key,
+          step_count: r.steps.filter(s => !s.is_distractor).length,
+        }));
+      },
+
+      async getRecipeDetail(recipeId) {
+        if (this.mode === 'turso') {
+          try {
+            const [rRes, iRes, sRes] = await this.tursoPipeline([
+              { sql: 'SELECT * FROM recipes WHERE id = ?', args: [recipeId] },
+              { sql: 'SELECT * FROM ingredients_tools WHERE recipe_id = ? ORDER BY id ASC', args: [recipeId] },
+              { sql: 'SELECT * FROM cooking_steps WHERE recipe_id = ? ORDER BY step_order ASC, id ASC', args: [recipeId] },
+            ]);
+            const recipe = rRes.rows[0];
+            if (!recipe) return null;
+            return {
+              ...recipe,
+              ingredients: iRes.rows.filter(x => x.item_type === 'ingredient'),
+              tools: iRes.rows.filter(x => x.item_type === 'tool'),
+              steps: sRes.rows,
+            };
+          } catch (err) {
+            if (AdminAuth.isAdmin()) {
+              showToast('ไม่สามารถดึงข้อมูลจาก Turso: ' + err.message, 'error');
+            }
+          }
+        }
+        const local = this.readLocal();
+        const found = local.recipes.find(r => Number(r.id) === Number(recipeId));
+        return found ? JSON.parse(JSON.stringify(found)) : null;
+      },
+
+      async saveGameplayLog(log) {
+        if (this.mode === 'turso') {
+          try {
+            await this.tursoQuery(
+              `INSERT INTO gameplay_logs
+               (player_name, recipe_id, recipe_name, game_mode, score, accuracy, correct_count, wrong_count, hints_used, status)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [
+                log.player_name,
+                log.recipe_id,
+                log.recipe_name,
+                log.game_mode,
+                log.score,
+                log.accuracy,
+                log.correct_count,
+                log.wrong_count,
+                log.hints_used,
+                log.status,
+              ]
+            );
+            return { savedTo: 'turso' };
+          } catch (err) {
+            if (AdminAuth.isAdmin()) {
+              showToast('บันทึกขึ้น Turso ไม่สำเร็จ (เก็บลง Local แทน): ' + err.message, 'error');
+            }
+          }
+        }
+        const local = this.readLocal();
+        local.gameplay_logs.unshift({
+          id: local.nextLogId++,
+          ...log,
+          played_at: new Date().toISOString(),
+        });
+        this.writeLocal(local);
+        return { savedTo: 'local' };
+      },
+
+      async getGameplayLogs() {
+        if (this.mode === 'turso') {
+          try {
+            const res = await this.tursoQuery(`SELECT * FROM gameplay_logs ORDER BY id DESC LIMIT 50`);
+            return res.rows;
+          } catch (err) {
+            if (AdminAuth.isAdmin()) {
+              showToast('ไม่สามารถโหลดประวัติจาก Turso: ' + err.message, 'error');
+            }
+          }
+        }
+        const local = this.readLocal();
+        return local.gameplay_logs || [];
+      },
+
+      async createRecipe(payload) {
+        if (this.mode === 'turso') {
+          const [ins] = await this.tursoPipeline([{
+            sql: `INSERT INTO recipes (name, english_name, description, difficulty, cook_time_min, category, icon_key)
+                  VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            args: [
+              payload.name,
+              payload.english_name || '',
+              payload.description,
+              payload.difficulty,
+              payload.cook_time_min,
+              payload.category || 'เมนูพิเศษ',
+              payload.icon_key || 'custom',
+            ],
+          }]);
+          const recipeId = ins.lastInsertRowid;
+          const stmts = [];
+          payload.ingredients.forEach(item => {
+            stmts.push({
+              sql: `INSERT INTO ingredients_tools (recipe_id, item_type, name, amount) VALUES (?, 'ingredient', ?, ?)`,
+              args: [recipeId, item.name, item.amount],
+            });
+          });
+          payload.tools.forEach(item => {
+            stmts.push({
+              sql: `INSERT INTO ingredients_tools (recipe_id, item_type, name, amount) VALUES (?, 'tool', ?, ?)`,
+              args: [recipeId, item.name, item.amount],
+            });
+          });
+          payload.steps.forEach(st => {
+            stmts.push({
+              sql: `INSERT INTO cooking_steps (recipe_id, step_order, title, instruction, chef_tip, hint, is_distractor, phase_emoji)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+              args: [recipeId, st.step_order, st.title, st.instruction, st.chef_tip, st.hint, st.is_distractor, st.phase_emoji || '🍳'],
+            });
+          });
+          if (stmts.length > 0) {
+            await this.tursoPipeline(stmts);
+          }
+          return { id: recipeId, savedTo: 'turso' };
+        }
+
+        const local = this.readLocal();
+        const newId = local.nextRecipeId++;
+        local.recipes.push({
+          id: newId,
+          ...payload,
+        });
+        this.writeLocal(local);
+        return { id: newId, savedTo: 'local' };
+      },
+    };
+
+    /* =========================================================================
+       5. INLINE SVG FOOD ILLUSTRATIONS (No external image URLs)
+       ========================================================================= */
+    function getDishSVG(iconKey, sizeClass = 'w-20 h-20') {
+      const svgs = {
+        omelette: `
+          <svg class="${sizeClass}" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="42" r="32" fill="#FFF3E0" stroke="#E8C9A0" stroke-width="3"/>
+            <ellipse cx="40" cy="42" rx="24" ry="20" fill="#F9C74F" stroke="#E09F1F" stroke-width="2.5"/>
+            <path d="M22 39C25 32 34 27 44 29C53 31 58 37 56 45C54 52 44 56 34 54C25 52 19 46 22 39Z" fill="#FFD166"/>
+            <circle cx="33" cy="38" r="3" fill="#B5651D" opacity="0.7"/>
+            <circle cx="46" cy="44" r="2.6" fill="#B5651D" opacity="0.7"/>
+            <circle cx="41" cy="34" r="2.2" fill="#2E7D5B"/>
+            <circle cx="30" cy="46" r="2" fill="#2E7D5B"/>
+            <path d="M28 31C32 29 37 29 41 30" stroke="#FFF9E8" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>`,
+        krapao: `
+          <svg class="${sizeClass}" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="42" r="32" fill="#FFF3E0" stroke="#E8C9A0" stroke-width="3"/>
+            <path d="M16 44C16 32 28 24 42 24C56 24 64 34 64 44C64 56 54 62 40 62C26 62 16 54 16 44Z" fill="#8D4E2A"/>
+            <circle cx="32" cy="39" r="5" fill="#A65E34"/>
+            <circle cx="46" cy="36" r="5.5" fill="#733B1D"/>
+            <circle cx="41" cy="48" r="6" fill="#A65E34"/>
+            <path d="M26 34C30 28 38 30 36 37C31 38 27 37 26 34Z" fill="#2E7D5B"/>
+            <path d="M47 44C52 38 59 41 56 48C51 49 48 47 47 44Z" fill="#3B9B72"/>
+            <path d="M34 50C38 45 44 47 42 53C38 54 35 53 34 50Z" fill="#2E7D5B"/>
+            <rect x="40" y="34" width="8" height="3.2" rx="1.6" transform="rotate(-25 40 34)" fill="#E63946"/>
+            <rect x="27" y="45" width="7" height="3" rx="1.5" transform="rotate(20 27 45)" fill="#E63946"/>
+          </svg>`,
+        friedrice: `
+          <svg class="${sizeClass}" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="42" r="32" fill="#FFF3E0" stroke="#E8C9A0" stroke-width="3"/>
+            <path d="M18 48C18 33 28 24 40 24C52 24 62 33 62 48C62 56 52 60 40 60C28 60 18 56 18 48Z" fill="#F4D38A" stroke="#DFB154" stroke-width="2"/>
+            <ellipse cx="32" cy="38" rx="4" ry="2.2" transform="rotate(-20 32 38)" fill="#FFF8E7"/>
+            <ellipse cx="47" cy="35" rx="4" ry="2.2" transform="rotate(25 47 35)" fill="#FFF8E7"/>
+            <ellipse cx="42" cy="47" rx="4.5" ry="2.3" transform="rotate(-10 42 47)" fill="#FFF8E7"/>
+            <circle cx="36" cy="45" r="3.5" fill="#F5A623"/>
+            <circle cx="49" cy="44" r="3" fill="#2E7D5B"/>
+            <circle cx="29" cy="47" r="2.6" fill="#2E7D5B"/>
+            <circle cx="40" cy="33" r="2.5" fill="#E05A2B"/>
+          </svg>`,
+        tomyum: `
+          <svg class="${sizeClass}" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="42" r="32" fill="#1F2421"/>
+            <circle cx="40" cy="42" r="26" fill="#E05A2B"/>
+            <circle cx="40" cy="42" r="22" fill="#F07238"/>
+            <path d="M28 45C27 36 36 30 45 34C50 36 52 43 47 47C43 50 37 49 36 44" stroke="#FFF0E5" stroke-width="6" stroke-linecap="round"/>
+            <path d="M28 45C27 36 36 30 45 34C50 36 52 43 47 47" stroke="#FF6B4A" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 5"/>
+            <circle cx="51" cy="32" r="4" fill="#FCE8C8"/>
+            <path d="M26 32C30 28 35 30 33 35C29 36 27 34 26 32Z" fill="#2E7D5B"/>
+            <path d="M44 52C48 48 53 50 51 55C47 56 45 54 44 52Z" fill="#2E7D5B"/>
+          </svg>`,
+        custom: `
+          <svg class="${sizeClass}" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="42" r="32" fill="#FFF3E0" stroke="#E8C9A0" stroke-width="3"/>
+            <rect x="20" y="38" width="40" height="18" rx="8" fill="#E05A2B"/>
+            <path d="M24 38C24 29 31 24 40 24C49 24 56 29 56 38H24Z" fill="#F7B731"/>
+            <circle cx="40" cy="21" r="4" fill="#2E7D5B"/>
+            <path d="M16 44H20M60 44H64" stroke="#1F2421" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>`,
+      };
+      return svgs[iconKey] || svgs.custom;
+    }
+
+    function getDifficultyBadge(diff) {
+      if (diff === 'ง่าย') {
+        return `<span class="px-2.5 py-0.5 rounded-full text-xs font-display font-semibold bg-basil-100 text-basil-600">ระดับง่าย</span>`;
+      }
+      if (diff === 'ปานกลาง') {
+        return `<span class="px-2.5 py-0.5 rounded-full text-xs font-display font-semibold bg-yolk-100 text-amber-800">ระดับปานกลาง</span>`;
+      }
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-display font-semibold bg-chili-100 text-chili-700">ระดับท้าทาย</span>`;
+    }
+
+    /* =========================================================================
+       6. APPLICATION STATE
+       ========================================================================= */
+    const State = {
+      view: 'home', // 'home' | 'prep' | 'play' | 'summary' | 'leaderboard' | 'create'
+      playerName: 'เชฟมือใหม่',
+      recipes: [],
+      logs: [],
+      currentRecipe: null,
+      gameMode: 'guided', // 'guided' (ทีละขั้น) | 'builder' (เรียงทุกช่องแล้วตรวจ)
+      prepChecked: {},
+
+      // Active game state
+      game: {
+        correctSteps: [],      // ordered array of non-distractor steps
+        trayBlocks: [],        // shuffled blocks (correct + distractors)
+        slots: [],             // array length N: null or block object
+        currentSlotIdx: 0,     // active slot index in 'guided' mode
+        selectedBlockId: null, // for click/tap-to-place mode
+        score: 0,
+        streak: 0,
+        correctCount: 0,
+        wrongCount: 0,
+        hintsUsed: 0,
+        activeHintText: '',
+        lastFeedback: null,    // { type: 'correct'|'wrong'|'info', title, message, tip }
+        builderChecked: false,
+        builderSlotStatus: [], // 'correct' | 'wrong' | null
+        lastSummary: null,
+      },
+    };
+
+    /* =========================================================================
+       7. TOAST & NAVIGATION HELPERS
+       ========================================================================= */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-basil-600 text-white border-basil-500',
+        error: 'bg-red-600 text-white border-red-500',
+        warning: 'bg-amber-500 text-white border-amber-400',
+        info: 'bg-skillet text-white border-neutral-700',
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border text-sm font-display font-medium flex items-center gap-2.5 animate-pop ${styles[type] || styles.info}`;
+      const icons = { success: '✅', error: '⚠️', warning: '💡', info: '🍳' };
+      el.innerHTML = `<span>${icons[type] || '🍳'}</span><span class="flex-1">${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3600);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function updateNavPills() {
+      const map = {
+        home: 'nav-home',
+        prep: 'nav-home',
+        play: 'nav-home',
+        summary: 'nav-home',
+        leaderboard: 'nav-leaderboard',
+        create: 'nav-create',
+      };
+      ['nav-home', 'nav-leaderboard', 'nav-create'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const hideCreate = id === 'nav-create' && !AdminAuth.isAdmin() ? 'hidden ' : '';
+        if (map[State.view] === id) {
+          el.className = `${hideCreate}px-3 py-1.5 rounded-lg text-sm font-display font-semibold bg-white text-chili-600 shadow-sm transition-all`;
+        } else {
+          el.className = `${hideCreate}px-3 py-1.5 rounded-lg text-sm font-display font-medium text-amber-950/75 hover:text-skillet transition-all`;
+        }
+      });
+    }
+
+    async function navigate(view, params = {}) {
+      if (view === 'create' && !AdminAuth.isAdmin()) {
+        AdminAuth.openLoginModal(() => navigate('create', params));
+        return;
+      }
+
+      State.view = view;
+      updateNavPills();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (view === 'home') {
+        renderLoading('กำลังโหลดรายชื่อเมนูอาหาร...');
+        State.recipes = await DB.getRecipes();
+        State.logs = await DB.getGameplayLogs();
+        renderHome();
+      } else if (view === 'prep') {
+        renderLoading('กำลังเตรียมข้อมูลวัตถุดิบ อุปกรณ์ และขั้นตอน...');
+        const detail = await DB.getRecipeDetail(params.recipeId);
+        if (!detail) {
+          showToast('ไม่พบข้อมูลเมนูนี้', 'error');
+          return navigate('home');
+        }
+        State.currentRecipe = detail;
+        State.prepChecked = {};
+        renderPrep();
+      } else if (view === 'play') {
+        startGameSession(params.mode || State.gameMode);
+      } else if (view === 'summary') {
+        renderSummary();
+      } else if (view === 'leaderboard') {
+        renderLoading('กำลังโหลดประวัติการเล่นและกระดานคะแนน...');
+        State.logs = await DB.getGameplayLogs();
+        renderLeaderboard();
+      } else if (view === 'create') {
+        renderCreateRecipe();
+      }
+    }
+
+    function renderLoading(text) {
+      document.getElementById('app-root').innerHTML = `
+        <div class="flex flex-col items-center justify-center py-24 text-center">
+          <div class="w-14 h-14 rounded-2xl bg-chili-100 text-chili-600 flex items-center justify-center text-3xl animate-bounce mb-4">🍳</div>
+          <p class="font-display font-semibold text-skillet">${escapeHtml(text)}</p>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       8. VIEW 1: HOME (MENU SELECTION)
+       ========================================================================= */
+    function renderHome() {
+      const root = document.getElementById('app-root');
+
+      // คำนวณสถิติสูงสุดต่อเมนูจากประวัติการเล่น
+      const bestByRecipe = {};
+      State.logs.forEach(l => {
+        const rid = Number(l.recipe_id);
+        if (!bestByRecipe[rid] || Number(l.score) > bestByRecipe[rid].score) {
+          bestByRecipe[rid] = { score: Number(l.score), accuracy: Number(l.accuracy), status: l.status };
+        }
+      });
+
+      const cardsHtml = State.recipes.map(r => {
+        const best = bestByRecipe[Number(r.id)];
+        return `
+          <div class="bg-white rounded-3xl border border-amber-200/90 p-5 shadow-sm hover:shadow-xl hover:border-chili-500/50 transition-all flex flex-col justify-between group">
+            <div>
+              <div class="flex items-start justify-between gap-3 mb-3">
+                <div class="p-2 rounded-2xl bg-cream border border-amber-100 group-hover:scale-105 transition-transform">
+                  ${getDishSVG(r.icon_key, 'w-16 h-16')}
+                </div>
+                <div class="flex flex-col items-end gap-1.5">
+                  ${getDifficultyBadge(r.difficulty)}
+                  <span class="text-xs text-amber-800/75 font-display font-medium">⏱️ ${r.cook_time_min} นาที • ${r.step_count || '?'} ขั้นตอน</span>
+                  ${best ? `<span class="text-xs font-display font-semibold text-basil-600 bg-basil-50 px-2 py-0.5 rounded-lg border border-basil-500/20">🏆 สูงสุด ${best.score} คะแนน</span>` : ''}
+                </div>
+              </div>
+
+              <h3 class="font-display font-bold text-xl text-skillet group-hover:text-chili-600 transition-colors">
+                ${escapeHtml(r.name)}
+              </h3>
+              ${r.english_name ? `<p class="text-xs font-medium text-amber-800/60 mb-2">${escapeHtml(r.english_name)}</p>` : ''}
+              <p class="text-sm text-neutral-600 leading-relaxed mb-5">
+                ${escapeHtml(r.description)}
+              </p>
+            </div>
+
+            <button onclick="navigate('prep', { recipeId: ${r.id} })"
+              class="w-full btn-game btn-primary text-white font-display font-semibold py-3 px-4 rounded-2xl text-sm flex items-center justify-center gap-2">
+              <span>เริ่มเรียนรู้เมนูนี้</span>
+              <span>→</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      root.innerHTML = `
+        <div class="space-y-7 animate-pop">
+          <!-- Hero Banner -->
+          <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-skillet via-[#27302A] to-[#3B261C] text-white p-6 sm:p-8 shadow-xl">
+            <div class="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+              <div class="max-w-xl space-y-3">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-display font-medium text-yolk-400">
+                  <span>🧩 Drag & Drop Recipe Learning</span>
+                  ${AdminAuth.isAdmin() ? `<span>•</span><span>${DB.mode === 'turso' ? '🟢 Turso Cloud Connected' : '🟡 Local Demo Mode'}</span>` : '<span>•</span><span>🍳 เกมฝึกทำอาหารไทย</span>'}
+                </div>
+                <h2 class="font-display font-extrabold text-2xl sm:text-4xl leading-tight">
+                  ฝึกทำอาหารไทยให้โปร<br/>ด้วยการ<span class="text-yolk-400">ลากบล็อกขั้นตอน</span>ลงช่อง!
+                </h2>
+                <p class="text-sm sm:text-base text-neutral-200 leading-relaxed">
+                  เลือกเมนูที่อยากทำ เตรียมวัตถุดิบให้พร้อม แล้วลากบล็อกขั้นตอนการทำอาหารไปวางให้ถูกจังหวะ พร้อมเคล็ดลับเชฟทุกขั้นตอน
+                </p>
+              </div>
+
+              <!-- Player Name Input Card -->
+              <div class="w-full lg:w-80 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 space-y-2.5">
+                <label class="block text-xs font-display font-semibold text-yolk-400 uppercase tracking-wider">
+                  👨‍🍳 ชื่อผู้เล่น (สำหรับบันทึกคะแนน)
+                </label>
+                <div class="flex gap-2">
+                  <input id="player-name-input" type="text" value="${escapeHtml(State.playerName)}" maxlength="30"
+                    placeholder="กรอกชื่อเล่นของคุณ..."
+                    oninput="updatePlayerName(this.value)"
+                    class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white text-skillet font-display font-semibold text-sm outline-none focus:ring-2 focus:ring-yolk-400" />
+                </div>
+                <p class="text-[11px] text-neutral-300">
+                  คะแนนและความแม่นยำของคุณจะถูกบันทึกไว้ในกระดานคะแนนอัตโนมัติ
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Workflow Quick Overview (Matches Worksheet) -->
+          <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="bg-white/90 border border-amber-200/80 rounded-2xl p-3.5 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-chili-50 text-chili-600 font-display font-bold flex items-center justify-center shrink-0">1</div>
+              <div class="text-xs leading-snug"><b class="font-display text-skillet block">เลือกเมนู</b>เลือกอาหารที่อยากลองทำ</div>
+            </div>
+            <div class="bg-white/90 border border-amber-200/80 rounded-2xl p-3.5 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-yolk-50 text-amber-700 font-display font-bold flex items-center justify-center shrink-0">2</div>
+              <div class="text-xs leading-snug"><b class="font-display text-skillet block">ดูวัตถุดิบ</b>เตรียมความพร้อมและอุปกรณ์</div>
+            </div>
+            <div class="bg-white/90 border border-amber-200/80 rounded-2xl p-3.5 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-basil-50 text-basil-600 font-display font-bold flex items-center justify-center shrink-0">3</div>
+              <div class="text-xs leading-snug"><b class="font-display text-skillet block">ลากบล็อกลงช่อง</b>เดาขั้นตอนและรับคำอธิบาย</div>
+            </div>
+            <div class="bg-white/90 border border-amber-200/80 rounded-2xl p-3.5 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 font-display font-bold flex items-center justify-center shrink-0">4</div>
+              <div class="text-xs leading-snug"><b class="font-display text-skillet block">สรุปผลคะแนน</b>เช็กความแม่นยำและอันดับ</div>
+            </div>
+          </section>
+
+          <!-- Recipe Grid -->
+          <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-display font-bold text-xl sm:text-2xl text-skillet flex items-center gap-2">
+                <span>📖 เลือกเมนูที่ต้องการเรียนรู้</span>
+                <span class="text-sm font-semibold px-2.5 py-0.5 rounded-full bg-parchment text-amber-900 border border-amber-200">${State.recipes.length} เมนู</span>
+              </h2>
+              ${AdminAuth.isAdmin() ? `
+                <button onclick="navigate('create')" class="text-sm font-display font-semibold text-chili-600 hover:text-chili-700 underline">
+                  + เพิ่มสูตรอาหารใหม่ลงฐานข้อมูล
+                </button>
+              ` : ''}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              ${cardsHtml || `<p class="text-neutral-500">${AdminAuth.isAdmin() ? 'ยังไม่มีเมนูในฐานข้อมูล ลองกดปุ่ม "สร้าง 4 ตาราง + ลงเมนูตั้งต้น" ในหน้าต่าง Turso DB' : 'ยังไม่มีเมนูอาหารพร้อมใช้งานในขณะนี้'}</p>`}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function updatePlayerName(val) {
+      State.playerName = val.trim() || 'เชฟมือใหม่';
+      try {
+        localStorage.setItem(STORAGE_KEYS.PLAYER_NAME, State.playerName);
+      } catch (_) {}
+    }
+
+    /* =========================================================================
+       9. VIEW 2: PREP (INGREDIENTS & TOOLS BRIEFING)
+       ========================================================================= */
+    function renderPrep() {
+      const r = State.currentRecipe;
+      const root = document.getElementById('app-root');
+      const realStepsCount = r.steps.filter(s => !s.is_distractor).length;
+      const distractorCount = r.steps.filter(s => s.is_distractor).length;
+
+      root.innerHTML = `
+        <div class="max-w-4xl mx-auto space-y-6 animate-pop">
+          <!-- Back link -->
+          <button onclick="navigate('home')" class="inline-flex items-center gap-1.5 text-sm font-display font-semibold text-amber-900 hover:text-chili-600 transition-colors">
+            ← กลับไปเลือกเมนูอื่น
+          </button>
+
+          <!-- Dish Header -->
+          <div class="bg-white rounded-3xl border border-amber-200 p-6 shadow-sm flex flex-col sm:flex-row items-center gap-6">
+            <div class="p-4 rounded-3xl bg-cream border border-amber-100 animate-float">
+              ${getDishSVG(r.icon_key, 'w-24 h-24')}
+            </div>
+            <div class="text-center sm:text-left flex-1 space-y-2">
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                ${getDifficultyBadge(r.difficulty)}
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-display font-medium bg-parchment text-amber-900">⏱️ ${r.cook_time_min} นาที</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-display font-medium bg-parchment text-amber-900">🧩 ${realStepsCount} ขั้นตอน${distractorCount > 0 ? ` (+${distractorCount} ตัวหลอก)` : ''}</span>
+              </div>
+              <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-skillet">${escapeHtml(r.name)}</h2>
+              <p class="text-sm sm:text-base text-neutral-600">${escapeHtml(r.description)}</p>
+            </div>
+          </div>
+
+          <!-- Ingredients & Tools Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Ingredients -->
+            <div class="bg-white rounded-3xl border border-amber-200 p-5 shadow-sm">
+              <h3 class="font-display font-bold text-lg text-skillet mb-3 flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-basil-50 text-basil-600 flex items-center justify-center">🥬</span>
+                <span>วัตถุดิบที่ต้องเตรียม</span>
+              </h3>
+              <ul class="space-y-2">
+                ${r.ingredients.map((item, idx) => `
+                  <li onclick="togglePrepCheck('ing_${idx}')" class="cursor-pointer flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-cream border border-transparent hover:border-amber-200/70 transition-colors">
+                    <div class="flex items-center gap-2.5">
+                      <span id="chk-ing_${idx}" class="w-5 h-5 rounded-md border-2 border-basil-500 flex items-center justify-center text-xs text-white transition-colors"></span>
+                      <span class="text-sm font-medium text-skillet">${escapeHtml(item.name)}</span>
+                    </div>
+                    <span class="text-xs font-display font-semibold text-amber-800 bg-parchment px-2.5 py-1 rounded-lg shrink-0">${escapeHtml(item.amount)}</span>
+                  </li>
+                `).join('')}
+              </ul>
+            </div>
+
+            <!-- Tools -->
+            <div class="bg-white rounded-3xl border border-amber-200 p-5 shadow-sm flex flex-col justify-between">
+              <div>
+                <h3 class="font-display font-bold text-lg text-skillet mb-3 flex items-center gap-2">
+                  <span class="w-8 h-8 rounded-xl bg-yolk-50 text-amber-700 flex items-center justify-center">🍳</span>
+                  <span>อุปกรณ์ทำอาหาร</span>
+                </h3>
+                <ul class="space-y-2 mb-5">
+                  ${r.tools.map((item, idx) => `
+                    <li onclick="togglePrepCheck('tool_${idx}')" class="cursor-pointer flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-cream border border-transparent hover:border-amber-200/70 transition-colors">
+                      <div class="flex items-center gap-2.5">
+                        <span id="chk-tool_${idx}" class="w-5 h-5 rounded-md border-2 border-amber-500 flex items-center justify-center text-xs text-white transition-colors"></span>
+                        <span class="text-sm font-medium text-skillet">${escapeHtml(item.name)}</span>
+                      </div>
+                      <span class="text-xs font-display font-semibold text-amber-800 bg-parchment px-2.5 py-1 rounded-lg shrink-0">${escapeHtml(item.amount)}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-chili-50 border border-chili-500/20 text-xs text-chili-700 leading-relaxed">
+                <b>💡 วิธีเล่น:</b> ลากบล็อกขั้นตอนจากถาดด้านขวา (หรือแตะที่บล็อกแล้วแตะที่ช่อง) ไปวางในช่องลำดับให้ถูกต้อง ระวังบล็อกตัวหลอกที่อาจทำให้เมนูเสียรสชาติ!
+              </div>
+            </div>
+          </div>
+
+          <!-- Game Mode Selector + Start CTA -->
+          <div class="bg-white rounded-3xl border border-amber-200 p-6 shadow-sm space-y-4">
+            <h3 class="font-display font-bold text-base text-skillet">เลือกรูปแบบการเล่น</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button onclick="selectGameMode('guided')" id="mode-btn-guided"
+                class="text-left p-4 rounded-2xl border-2 transition-all ${State.gameMode === 'guided' ? 'border-chili-500 bg-chili-50/70' : 'border-amber-200 hover:border-amber-300 bg-cream/60'}">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-display font-bold text-skillet">🎯 โหมดทีละขั้น (แนะนำ)</span>
+                  <span class="text-xs font-display font-semibold px-2 py-0.5 rounded-full bg-chili-100 text-chili-700">ตรวจทันที</span>
+                </div>
+                <p class="text-xs text-neutral-600 leading-relaxed">
+                  ลากบล็อกลงช่องที่กำลังทำงานทีละขั้น ตรวจคำตอบทันทีพร้อมแสดงเคล็ดลับเชฟและคำใบ้
+                </p>
+              </button>
+
+              <button onclick="selectGameMode('builder')" id="mode-btn-builder"
+                class="text-left p-4 rounded-2xl border-2 transition-all ${State.gameMode === 'builder' ? 'border-chili-500 bg-chili-50/70' : 'border-amber-200 hover:border-amber-300 bg-cream/60'}">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-display font-bold text-skillet">🧱 โหมดเรียงครบทุกช่อง</span>
+                  <span class="text-xs font-display font-semibold px-2 py-0.5 rounded-full bg-yolk-100 text-amber-800">ท้าทาย</span>
+                </div>
+                <p class="text-xs text-neutral-600 leading-relaxed">
+                  ลากบล็อกไปวางทุกช่องได้อย่างอิสระ สลับตำแหน่งได้ แล้วกดตรวจคำตอบพร้อมกันทีเดียว
+                </p>
+              </button>
+            </div>
+
+            <div class="pt-2 flex justify-center">
+              <button onclick="navigate('play', { mode: State.gameMode })"
+                class="w-full sm:w-auto min-w-[260px] btn-game btn-primary text-white font-display font-bold text-base px-8 py-4 rounded-2xl flex items-center justify-center gap-2">
+                <span>🍳 พร้อมแล้ว! เริ่มลากบล็อกทำอาหาร</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function togglePrepCheck(key) {
+      State.prepChecked[key] = !State.prepChecked[key];
+      const box = document.getElementById('chk-' + key);
+      if (!box) return;
+      if (State.prepChecked[key]) {
+        box.classList.add('bg-basil-500', 'border-basil-500');
+        box.textContent = '✓';
+        SoundFX.pickup();
+      } else {
+        box.classList.remove('bg-basil-500');
+        box.textContent = '';
+      }
+    }
+
+    function selectGameMode(mode) {
+      State.gameMode = mode;
+      renderPrep();
+    }
+
+    /* =========================================================================
+       10. VIEW 3: PLAY (DRAG-AND-DROP RECIPE BLOCKS ENGINE)
+       ========================================================================= */
+    function startGameSession(mode) {
+      const r = State.currentRecipe;
+      if (!r) return navigate('home');
+
+      const correctSteps = r.steps
+        .filter(s => !Number(s.is_distractor))
+        .sort((a, b) => Number(a.step_order) - Number(b.step_order));
+
+      const allBlocks = r.steps.map((s, idx) => ({
+        uid: 'blk_' + (s.id || idx) + '_' + idx,
+        ...s,
+        is_distractor: Number(s.is_distractor) ? 1 : 0,
+        step_order: Number(s.step_order),
+      }));
+
+      State.gameMode = mode;
+      State.game = {
+        correctSteps,
+        trayBlocks: shuffleArray(allBlocks),
+        slots: new Array(correctSteps.length).fill(null),
+        currentSlotIdx: 0,
+        selectedBlockId: null,
+        score: 0,
+        streak: 0,
+        correctCount: 0,
+        wrongCount: 0,
+        hintsUsed: 0,
+        activeHintText: '',
+        lastFeedback: null,
+        builderChecked: false,
+        builderSlotStatus: new Array(correctSteps.length).fill(null),
+        lastSummary: null,
+      };
+
+      renderPlay();
+    }
+
+    function renderPlay() {
+      const r = State.currentRecipe;
+      const g = State.game;
+      const root = document.getElementById('app-root');
+
+      const filledCount = g.slots.filter(Boolean).length;
+      const totalSlots = g.correctSteps.length;
+      const progressPct = Math.round((filledCount / Math.max(totalSlots, 1)) * 100);
+
+      // แปลง id ของบล็อกที่ถูกวางไปแล้วใน slots เพื่อซ่อนจากถาด
+      const placedUids = new Set(g.slots.filter(Boolean).map(b => b.uid));
+      const availableBlocks = g.trayBlocks.filter(b => !placedUids.has(b.uid));
+
+      // Feedback Banner HTML
+      let feedbackHtml = '';
+      if (g.lastFeedback) {
+        const fb = g.lastFeedback;
+        const boxStyle = fb.type === 'correct'
+          ? 'bg-basil-50 border-basil-500/40 text-basil-600'
+          : fb.type === 'wrong'
+            ? 'bg-red-50 border-red-300 text-red-700'
+            : 'bg-yolk-50 border-yolk-400/60 text-amber-900';
+        feedbackHtml = `
+          <div class="p-4 rounded-2xl border ${boxStyle} animate-pop space-y-1">
+            <div class="font-display font-bold text-sm flex items-center gap-2">
+              <span>${fb.type === 'correct' ? '✅' : fb.type === 'wrong' ? '❌' : '💡'}</span>
+              <span>${escapeHtml(fb.title)}</span>
+            </div>
+            <p class="text-sm text-skillet/90">${escapeHtml(fb.message)}</p>
+            ${fb.tip ? `<p class="text-xs font-medium text-basil-600 bg-white/80 px-3 py-1.5 rounded-xl mt-1.5">👨‍🍳 เคล็ดลับเชฟ: ${escapeHtml(fb.tip)}</p>` : ''}
+          </div>
+        `;
+      }
+
+      // Hint Box HTML
+      const hintHtml = g.activeHintText ? `
+        <div class="p-3.5 rounded-2xl bg-yolk-50 border border-yolk-400/60 text-amber-950 text-sm animate-pop flex items-start gap-2.5">
+          <span class="text-lg">💡</span>
+          <div>
+            <span class="font-display font-bold block text-xs text-amber-800 uppercase">คำใบ้สำหรับขั้นที่ ${g.currentSlotIdx + 1}</span>
+            <span>${escapeHtml(g.activeHintText)}</span>
+          </div>
+        </div>
+      ` : '';
+
+      // Slots HTML
+      const slotsHtml = g.slots.map((placed, idx) => {
+        const stepNum = idx + 1;
+        const isGuided = State.gameMode === 'guided';
+        const isCurrentActive = isGuided && idx === g.currentSlotIdx && !placed;
+        const isLockedFuture = isGuided && idx > g.currentSlotIdx && !placed;
+        const status = g.builderSlotStatus[idx];
+
+        let slotClass = 'border-dashed border-amber-300 bg-white/75';
+        if (placed && isGuided) {
+          slotClass = 'border-solid slot-correct';
+        } else if (isCurrentActive) {
+          slotClass = 'border-dashed slot-active';
+        } else if (isLockedFuture) {
+          slotClass = 'border-dashed border-amber-200/70 bg-parchment/40 opacity-65';
+        } else if (placed && !isGuided) {
+          if (status === 'correct') slotClass = 'border-solid slot-correct';
+          else if (status === 'wrong') slotClass = 'border-solid slot-wrong';
+          else slotClass = 'border-solid border-chili-500/60 bg-white';
+        }
+
+        const canReceiveDrop = isGuided ? isCurrentActive : true;
+
+        return `
+          <div
+            data-drop-slot="${idx}"
+            onclick="handleSlotClick(${idx})"
+            class="drop-slot relative rounded-2xl border-2 p-3.5 min-h-[82px] flex items-center gap-3 ${slotClass} ${canReceiveDrop ? 'cursor-pointer' : ''}">
+
+            <!-- Step Number Badge -->
+            <div class="w-10 h-10 rounded-xl font-display font-extrabold text-sm flex items-center justify-center shrink-0 ${
+              placed && (isGuided || status === 'correct')
+                ? 'bg-basil-500 text-white'
+                : status === 'wrong'
+                  ? 'bg-red-500 text-white'
+                  : isCurrentActive
+                    ? 'bg-chili-500 text-white shadow-md'
+                    : 'bg-parchment text-amber-900 border border-amber-200'
+            }">
+              ${placed && (isGuided || status === 'correct') ? '✓' : stepNum}
+            </div>
+
+            <!-- Slot Content -->
+            ${placed ? `
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span>${placed.phase_emoji || '🍳'}</span>
+                  <h4 class="font-display font-bold text-sm sm:text-base text-skillet leading-snug">${escapeHtml(placed.title)}</h4>
+                </div>
+                <p class="text-xs text-neutral-600 mt-0.5 leading-relaxed">${escapeHtml(placed.instruction)}</p>
+                ${(isGuided || status === 'correct') && placed.chef_tip ? `
+                  <p class="text-[11px] text-basil-600 font-medium mt-1">💡 ${escapeHtml(placed.chef_tip)}</p>
+                ` : ''}
+                ${status === 'wrong' ? `
+                  <p class="text-[11px] text-red-600 font-display font-semibold mt-1">⚠️ ขั้นตอนนี้ยังไม่ใช่ลำดับที่ ${stepNum} — คลิกเพื่อนำออกแล้วลองใหม่</p>
+                ` : ''}
+              </div>
+              ${!isGuided ? `
+                <button onclick="event.stopPropagation(); removeBlockFromSlot(${idx})"
+                  title="นำบล็อกกลับเข้าถาด"
+                  class="w-8 h-8 rounded-xl bg-parchment hover:bg-red-100 text-neutral-600 hover:text-red-600 flex items-center justify-center text-sm shrink-0 transition-colors">
+                  ✕
+                </button>
+              ` : ''}
+            ` : `
+              <div class="flex-1">
+                <p class="font-display font-semibold text-sm ${isCurrentActive ? 'text-chili-600' : 'text-amber-900/60'}">
+                  ${isCurrentActive
+                    ? (g.selectedBlockId ? `👆 แตะช่องนี้เพื่อวางบล็อกในขั้นที่ ${stepNum}` : `⬇️ ลากบล็อกขั้นตอนที่ ${stepNum} มาวางในช่องนี้`)
+                    : isLockedFuture
+                      ? `🔒 รอปลดล็อกขั้นที่ ${stepNum}`
+                      : (g.selectedBlockId ? `👆 แตะเพื่อวางในช่องที่ ${stepNum}` : `ช่องลำดับที่ ${stepNum} — ลากบล็อกมาวาง`)
+                  }
+                </p>
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      // Tray Recipe Blocks HTML
+      const trayHtml = availableBlocks.map(blk => {
+        const isSel = g.selectedBlockId === blk.uid;
+        return `
+          <div
+            data-drag-block="${blk.uid}"
+            class="recipe-block bg-white rounded-2xl border-2 border-amber-200 p-3.5 flex items-start gap-3 ${isSel ? 'is-selected' : ''}">
+            <!-- Drag Handle Icon -->
+            <div class="flex flex-col items-center gap-1 pt-0.5 shrink-0 text-amber-400">
+              <span class="text-xl leading-none">${blk.phase_emoji || '🍳'}</span>
+              <span class="text-[10px] tracking-widest font-bold text-amber-700/50">⋮⋮</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <h4 class="font-display font-bold text-sm text-skillet leading-snug">${escapeHtml(blk.title)}</h4>
+              <p class="text-xs text-neutral-600 mt-0.5 leading-relaxed">${escapeHtml(blk.instruction)}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      root.innerHTML = `
+        <div class="space-y-5 animate-pop">
+          <!-- Game HUD Top Bar -->
+          <div class="bg-white rounded-3xl border border-amber-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <button onclick="navigate('prep', { recipeId: ${r.id} })" class="w-9 h-9 rounded-xl bg-parchment hover:bg-amber-200/70 flex items-center justify-center text-skillet font-bold transition-colors" title="กลับไปหน้าวัตถุดิบ">
+                ←
+              </button>
+              <div>
+                <h2 class="font-display font-bold text-base sm:text-lg text-skillet leading-tight">${escapeHtml(r.name)}</h2>
+                <p class="text-xs text-amber-800/80 font-display">
+                  ${State.gameMode === 'guided' ? '🎯 โหมดทีละขั้น' : '🧱 โหมดเรียงครบทุกช่อง'} • ความคืบหน้า ${filledCount}/${totalSlots} ขั้น
+                </p>
+              </div>
+            </div>
+
+            <!-- Score & Stats -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div class="px-3.5 py-1.5 rounded-xl bg-yolk-50 border border-yolk-400/40 text-center">
+                <span class="block text-[10px] font-display font-semibold text-amber-800 uppercase">คะแนน</span>
+                <span class="font-display font-extrabold text-base text-skillet">${g.score}</span>
+              </div>
+              <div class="px-3.5 py-1.5 rounded-xl bg-basil-50 border border-basil-500/25 text-center">
+                <span class="block text-[10px] font-display font-semibold text-basil-600 uppercase">ถูก / พลาด</span>
+                <span class="font-display font-extrabold text-base text-skillet">${g.correctCount} / ${g.wrongCount}</span>
+              </div>
+              <button onclick="useHint()"
+                class="btn-game btn-yolk text-skillet font-display font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl flex items-center gap-1.5">
+                <span>💡 คำใบ้</span>
+              </button>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="w-full h-2.5 bg-parchment rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-chili-500 to-basil-500 rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
+            </div>
+          </div>
+
+          <!-- Feedback & Hint Area -->
+          ${feedbackHtml}
+          ${hintHtml}
+
+          <!-- Main Play Area: 2 Columns (Slots Board + Draggable Blocks Tray) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- LEFT: Cooking Sequence Slots -->
+            <div class="lg:col-span-7 space-y-3">
+              <div class="flex items-center justify-between px-1">
+                <h3 class="font-display font-bold text-base text-skillet flex items-center gap-2">
+                  <span>📋 ช่องลำดับขั้นตอนการทำ</span>
+                  <span class="text-xs font-medium text-amber-800 bg-parchment px-2 py-0.5 rounded-full">${totalSlots} ช่อง</span>
+                </h3>
+                ${State.gameMode === 'builder' ? `
+                  <button onclick="clearAllSlots()" class="text-xs font-display font-semibold text-amber-800 hover:text-chili-600 underline">
+                    ล้างช่องทั้งหมด
+                  </button>
+                ` : ''}
+              </div>
+
+              <div class="space-y-3" id="slots-container">
+                ${slotsHtml}
+              </div>
+
+              <!-- Action Bar for Builder Mode -->
+              ${State.gameMode === 'builder' ? `
+                <div class="pt-3 flex flex-wrap items-center justify-center gap-3">
+                  <button onclick="checkBuilderAnswers()" ${filledCount < totalSlots ? 'disabled' : ''}
+                    class="w-full sm:w-auto btn-game btn-basil text-white font-display font-bold px-8 py-3.5 rounded-2xl text-base disabled:opacity-45 disabled:cursor-not-allowed">
+                    ✅ ตรวจคำตอบทั้งหมด (${filledCount}/${totalSlots})
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- RIGHT: Recipe Blocks Tray -->
+            <div class="lg:col-span-5 lg:sticky lg:top-24 space-y-3">
+              <div class="bg-parchment/90 border border-amber-200/90 rounded-3xl p-4 space-y-3 shadow-inner">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h3 class="font-display font-bold text-base text-skillet">🧩 ถาดบล็อก Recipe</h3>
+                    <p class="text-xs text-amber-900/75">ลากบล็อกไปวางในช่อง หรือแตะเลือกแล้วแตะช่อง</p>
+                  </div>
+                  <span class="text-xs font-display font-bold px-2.5 py-1 rounded-full bg-white text-chili-600 border border-amber-200">
+                    เหลือ ${availableBlocks.length} บล็อก
+                  </span>
+                </div>
+
+                <div class="space-y-2.5 max-h-[62vh] overflow-y-auto pr-1" id="tray-container">
+                  ${trayHtml || `
+                    <div class="text-center py-8 text-sm text-amber-800/75 font-display">
+                      วางบล็อกครบทุกช่องแล้ว!
+                    </div>
+                  `}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // ผูก Pointer Drag-and-Drop ให้กับบล็อกทั้งหมดในถาด
+      attachDragListeners();
+    }
+
+    /* =========================================================================
+       11. UNIFIED POINTER DRAG-AND-DROP (Mouse + Touch + Tap Fallback)
+       ========================================================================= */
+    const DragEngine = {
+      active: false,
+      moved: false,
+      blockUid: null,
+      sourceEl: null,
+      ghostEl: null,
+      startX: 0,
+      startY: 0,
+      offsetX: 0,
+      offsetY: 0,
+      hoveredSlotIdx: null,
+    };
+
+    function attachDragListeners() {
+      const blocks = document.querySelectorAll('[data-drag-block]');
+      blocks.forEach(el => {
+        el.addEventListener('pointerdown', onBlockPointerDown);
+      });
+    }
+
+    function onBlockPointerDown(e) {
+      // รองรับเฉพาะปุ่มซ้ายหรือ touch
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const el = e.currentTarget;
+      const uid = el.getAttribute('data-drag-block');
+      if (!uid) return;
+
+      const rect = el.getBoundingClientRect();
+      DragEngine.active = true;
+      DragEngine.moved = false;
+      DragEngine.blockUid = uid;
+      DragEngine.sourceEl = el;
+      DragEngine.startX = e.clientX;
+      DragEngine.startY = e.clientY;
+      DragEngine.offsetX = e.clientX - rect.left;
+      DragEngine.offsetY = e.clientY - rect.top;
+      DragEngine.hoveredSlotIdx = null;
+
+      window.addEventListener('pointermove', onPointerMove, { passive: false });
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
+    }
+
+    function onPointerMove(e) {
+      if (!DragEngine.active) return;
+      const dx = e.clientX - DragEngine.startX;
+      const dy = e.clientY - DragEngine.startY;
+
+      if (!DragEngine.moved && Math.hypot(dx, dy) > 7) {
+        DragEngine.moved = true;
+        SoundFX.pickup();
+
+        // สร้าง Floating Ghost Card
+        const src = DragEngine.sourceEl;
+        const rect = src.getBoundingClientRect();
+        const ghost = src.cloneNode(true);
+        ghost.classList.add('drag-ghost');
+        ghost.style.width = rect.width + 'px';
+        ghost.style.left = (e.clientX - DragEngine.offsetX) + 'px';
+        ghost.style.top = (e.clientY - DragEngine.offsetY) + 'px';
+        document.body.appendChild(ghost);
+        DragEngine.ghostEl = ghost;
+        src.classList.add('is-dragging-source');
+      }
+
+      if (DragEngine.moved && DragEngine.ghostEl) {
+        e.preventDefault();
+        DragEngine.ghostEl.style.left = (e.clientX - DragEngine.offsetX) + 'px';
+        DragEngine.ghostEl.style.top = (e.clientY - DragEngine.offsetY) + 'px';
+
+        // หาช่อง drop-slot ที่อยู่ใต้ปลายนิ้ว/เมาส์
+        const elements = document.elementsFromPoint(e.clientX, e.clientY);
+        let foundIdx = null;
+        for (const elem of elements) {
+          const slotEl = elem.closest('[data-drop-slot]');
+          if (slotEl) {
+            foundIdx = parseInt(slotEl.getAttribute('data-drop-slot'), 10);
+            break;
+          }
+        }
+        highlightHoveredSlot(foundIdx);
+      }
+    }
+
+    function highlightHoveredSlot(slotIdx) {
+      if (DragEngine.hoveredSlotIdx === slotIdx) return;
+      document.querySelectorAll('.slot-drag-over').forEach(el => el.classList.remove('slot-drag-over'));
+      DragEngine.hoveredSlotIdx = slotIdx;
+      if (slotIdx !== null) {
+        const target = document.querySelector(`[data-drop-slot="${slotIdx}"]`);
+        if (target) target.classList.add('slot-drag-over');
+      }
+    }
+
+    function cleanupDrag() {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+
+      if (DragEngine.ghostEl) {
+        DragEngine.ghostEl.remove();
+        DragEngine.ghostEl = null;
+      }
+      if (DragEngine.sourceEl) {
+        DragEngine.sourceEl.classList.remove('is-dragging-source');
+      }
+      document.querySelectorAll('.slot-drag-over').forEach(el => el.classList.remove('slot-drag-over'));
+      DragEngine.active = false;
+    }
+
+    function onPointerUp() {
+      if (!DragEngine.active) return;
+      const wasMoved = DragEngine.moved;
+      const uid = DragEngine.blockUid;
+      const dropIdx = DragEngine.hoveredSlotIdx;
+      cleanupDrag();
+
+      if (!wasMoved) {
+        // การคลิก/แตะสั้นๆ -> เลือกบล็อกเพื่อกดวางที่ช่อง (Tap-to-Place)
+        handleBlockTapSelect(uid);
+        return;
+      }
+
+      if (dropIdx !== null) {
+        attemptDropBlock(uid, dropIdx);
+      }
+    }
+
+    function onPointerCancel() {
+      cleanupDrag();
+    }
+
+    function handleBlockTapSelect(uid) {
+      SoundFX.pickup();
+      State.game.selectedBlockId = State.game.selectedBlockId === uid ? null : uid;
+      renderPlay();
+    }
+
+    function handleSlotClick(slotIdx) {
+      const g = State.game;
+      if (g.selectedBlockId) {
+        attemptDropBlock(g.selectedBlockId, slotIdx);
+        return;
+      }
+      // ในโหมด Builder หากคลิกช่องที่มีบล็อกอยู่และไม่ได้เลือกบล็อกอื่น ให้นำออกได้
+      if (State.gameMode === 'builder' && g.slots[slotIdx]) {
+        removeBlockFromSlot(slotIdx);
+      }
+    }
+
+    function removeBlockFromSlot(slotIdx) {
+      if (State.gameMode !== 'builder') return;
+      State.game.slots[slotIdx] = null;
+      State.game.builderSlotStatus[slotIdx] = null;
+      State.game.builderChecked = false;
+      SoundFX.drop();
+      renderPlay();
+    }
+
+    function clearAllSlots() {
+      State.game.slots = new Array(State.game.correctSteps.length).fill(null);
+      State.game.builderSlotStatus = new Array(State.game.correctSteps.length).fill(null);
+      State.game.builderChecked = false;
+      State.game.lastFeedback = null;
+      renderPlay();
+    }
+
+    /* =========================================================================
+       12. GAME VALIDATION & SCORING LOGIC
+       ========================================================================= */
+    function attemptDropBlock(blockUid, slotIdx) {
+      const g = State.game;
+      const block = g.trayBlocks.find(b => b.uid === blockUid);
+      if (!block) return;
+
+      g.selectedBlockId = null;
+
+      if (State.gameMode === 'guided') {
+        // โหมดทีละขั้น: ต้องวางในช่องที่กำลังเปิดอยู่ (currentSlotIdx)
+        if (slotIdx !== g.currentSlotIdx) {
+          showToast(`กรุณาวางบล็อกลงในช่องที่ ${g.currentSlotIdx + 1} ที่กำลังกะพริบอยู่`, 'warning');
+          return;
+        }
+
+        const expectedStep = g.correctSteps[slotIdx];
+        if (!block.is_distractor && Number(block.step_order) === Number(expectedStep.step_order)) {
+          // ถูกต้อง!
+          SoundFX.correct();
+          g.slots[slotIdx] = block;
+          g.correctCount++;
+          g.streak++;
+          const streakBonus = g.streak >= 2 ? (g.streak - 1) * 15 : 0;
+          g.score += 100 + streakBonus;
+          g.activeHintText = '';
+          g.lastFeedback = {
+            type: 'correct',
+            title: `ถูกต้อง! ขั้นที่ ${slotIdx + 1} (+${100 + streakBonus} คะแนน${streakBonus > 0 ? ` • คอมโบ x${g.streak}` : ''})`,
+            message: block.title,
+            tip: block.chef_tip,
+          };
+          g.currentSlotIdx++;
+
+          if (g.currentSlotIdx >= g.correctSteps.length) {
+            renderPlay();
+            setTimeout(() => finishGame(), 850);
+          } else {
+            renderPlay();
+          }
+        } else {
+          // ผิด หรือเป็นตัวหลอก!
+          SoundFX.wrong();
+          g.wrongCount++;
+          g.streak = 0;
+          g.score = Math.max(0, g.score - 15);
+          const reason = block.is_distractor
+            ? (block.chef_tip || 'บล็อกนี้เป็นตัวหลอกที่ไม่ควรทำในเมนูนี้!')
+            : `ขั้นตอนนี้ยังไม่ถึงจังหวะที่ ${slotIdx + 1} ลองสังเกตลำดับก่อน-หลัง หรือกดปุ่มคำใบ้ดูนะ`;
+          g.lastFeedback = {
+            type: 'wrong',
+            title: block.is_distractor ? 'อ๊ะ! เจอบล็อกตัวหลอก (-15 คะแนน)' : 'ยังไม่ใช่ขั้นตอนนี้ (-15 คะแนน)',
+            message: reason,
+            tip: '',
+          };
+          renderPlay();
+          // เอฟเฟกต์สั่นที่ช่องปัจจุบัน
+          const slotEl = document.querySelector(`[data-drop-slot="${slotIdx}"]`);
+          if (slotEl) {
+            slotEl.classList.add('slot-wrong');
+            setTimeout(() => slotEl.classList.remove('slot-wrong'), 450);
+          }
+        }
+      } else {
+        // โหมดเรียงครบทุกช่อง (Builder Mode)
+        SoundFX.drop();
+        g.slots[slotIdx] = block;
+        g.builderSlotStatus[slotIdx] = null;
+        g.builderChecked = false;
+        renderPlay();
+      }
+    }
+
+    function checkBuilderAnswers() {
+      const g = State.game;
+      const total = g.correctSteps.length;
+      if (g.slots.some(s => !s)) {
+        showToast('กรุณาวางบล็อกให้ครบทุกช่องก่อนตรวจคำตอบ', 'warning');
+        return;
+      }
+
+      let roundCorrect = 0;
+      let roundWrong = 0;
+      g.builderSlotStatus = g.slots.map((placed, idx) => {
+        const expected = g.correctSteps[idx];
+        const ok = placed && !placed.is_distractor && Number(placed.step_order) === Number(expected.step_order);
+        if (ok) roundCorrect++;
+        else roundWrong++;
+        return ok ? 'correct' : 'wrong';
+      });
+      g.builderChecked = true;
+
+      if (roundWrong === 0) {
+        g.correctCount += roundCorrect;
+        g.score = Math.max(0, g.correctSteps.length * 100 - g.wrongCount * 20 - g.hintsUsed * 15);
+        SoundFX.correct();
+        g.lastFeedback = {
+          type: 'correct',
+          title: 'ยอดเยี่ยม! เรียงขั้นตอนถูกต้องครบทุกช่อง!',
+          message: 'กำลังสรุปผลและบันทึกคะแนนลงฐานข้อมูล...',
+          tip: '',
+        };
+        renderPlay();
+        setTimeout(() => finishGame(), 900);
+      } else {
+        g.wrongCount += roundWrong;
+        SoundFX.wrong();
+        g.lastFeedback = {
+          type: 'wrong',
+          title: `ถูก ${roundCorrect}/${total} ช่อง — ยังมี ${roundWrong} ช่องที่สลับหรือเป็นตัวหลอก`,
+          message: 'ช่องสีแดงคือตำแหน่งที่ยังไม่ถูกต้อง กดปุ่ม ✕ เพื่อนำบล็อกออกแล้วลองจัดเรียงใหม่ได้เลย!',
+          tip: '',
+        };
+        renderPlay();
+      }
+    }
+
+    function useHint() {
+      const g = State.game;
+      let targetIdx = State.gameMode === 'guided' ? g.currentSlotIdx : g.slots.findIndex((s, i) => !s || g.builderSlotStatus[i] === 'wrong');
+      if (targetIdx < 0 || targetIdx >= g.correctSteps.length) targetIdx = 0;
+
+      const step = g.correctSteps[targetIdx];
+      if (!step) return;
+
+      g.hintsUsed++;
+      g.score = Math.max(0, g.score - 10);
+      g.activeHintText = step.hint || `ลองหาขั้นตอนที่เกี่ยวข้องกับ: "${step.title.slice(0, 14)}..."`;
+      SoundFX.pickup();
+      renderPlay();
+    }
+
+    async function finishGame() {
+      SoundFX.win();
+      const r = State.currentRecipe;
+      const g = State.game;
+
+      const totalAttempts = g.correctCount + g.wrongCount;
+      const accuracy = totalAttempts > 0 ? Math.round((g.correctCount / totalAttempts) * 100) : 100;
+      const status = accuracy >= 85 ? 'เชี่ยวชาญ' : accuracy >= 60 ? 'ผ่านเกณฑ์' : 'ควรฝึกเพิ่ม';
+
+      const logEntry = {
+        player_name: State.playerName || 'เชฟมือใหม่',
+        recipe_id: r.id,
+        recipe_name: r.name,
+        game_mode: State.gameMode,
+        score: g.score,
+        accuracy,
+        correct_count: g.correctCount,
+        wrong_count: g.wrongCount,
+        hints_used: g.hintsUsed,
+        status,
+      };
+
+      const saveRes = await DB.saveGameplayLog(logEntry);
+      g.lastSummary = { ...logEntry, savedTo: saveRes.savedTo };
+
+      showToast(
+        AdminAuth.isAdmin()
+          ? (saveRes.savedTo === 'turso' ? 'บันทึกผลการเล่นลง Turso Cloud สำเร็จ!' : 'บันทึกผลการเล่นลง Local Demo DB เรียบร้อยแล้ว')
+          : 'บันทึกคะแนนและผลการเรียนรู้เรียบร้อยแล้ว!',
+        'success'
+      );
+
+      navigate('summary');
+    }
+
+    /* =========================================================================
+       13. VIEW 4: SUMMARY (RESULTS + COMPLETE RECIPE REVIEW)
+       ========================================================================= */
+    function renderSummary() {
+      const r = State.currentRecipe;
+      const sum = State.game.lastSummary;
+      if (!r || !sum) return navigate('home');
+
+      const stars = sum.accuracy >= 90 ? 3 : sum.accuracy >= 65 ? 2 : 1;
+      const root = document.getElementById('app-root');
+
+      root.innerHTML = `
+        <div class="max-w-3xl mx-auto space-y-6 animate-pop">
+          <!-- Victory Card -->
+          <div class="bg-white rounded-3xl border border-amber-200 p-6 sm:p-8 shadow-lg text-center space-y-5">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-display font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span>${AdminAuth.isAdmin() ? (sum.savedTo === 'turso' ? '☁️ บันทึกผลการเล่นลง Turso DB แล้ว' : '💾 บันทึกผลการเล่นลง Local DB แล้ว') : '✨ บันทึกคะแนนและผลการเรียนรู้แล้ว'}</span>
+            </div>
+
+            <div class="flex justify-center">
+              <div class="p-4 rounded-3xl bg-cream border border-amber-100 animate-float">
+                ${getDishSVG(r.icon_key, 'w-24 h-24')}
+              </div>
+            </div>
+
+            <div class="text-4xl tracking-widest">
+              ${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}
+            </div>
+
+            <div>
+              <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-skillet">ปรุงสำเร็จ! ${escapeHtml(r.name)}</h2>
+              <p class="text-sm text-neutral-600 mt-1">
+                ยอดเยี่ยมมาก คุณ <b class="text-chili-600">${escapeHtml(sum.player_name)}</b> • ผลการเรียนรู้: <b class="text-basil-600">${escapeHtml(sum.status)}</b>
+              </p>
+            </div>
+
+            <!-- Score Metrics -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              <div class="p-3.5 rounded-2xl bg-yolk-50 border border-yolk-400/40">
+                <span class="block text-xs font-display text-amber-800">คะแนนรวม</span>
+                <span class="font-display font-extrabold text-2xl text-skillet">${sum.score}</span>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-basil-50 border border-basil-500/25">
+                <span class="block text-xs font-display text-basil-600">ความแม่นยำ</span>
+                <span class="font-display font-extrabold text-2xl text-basil-600">${sum.accuracy}%</span>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-cream border border-amber-200">
+                <span class="block text-xs font-display text-amber-900/75">ถูก / พลาด</span>
+                <span class="font-display font-extrabold text-2xl text-skillet">${sum.correct_count}/${sum.wrong_count}</span>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-cream border border-amber-200">
+                <span class="block text-xs font-display text-amber-900/75">ใช้คำใบ้</span>
+                <span class="font-display font-extrabold text-2xl text-skillet">${sum.hints_used} ครั้ง</span>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-3">
+              <button onclick="navigate('play', { mode: State.gameMode })"
+                class="btn-game btn-primary text-white font-display font-semibold px-6 py-3 rounded-2xl text-sm">
+                🔄 เล่นเมนูนี้อีกครั้ง
+              </button>
+              <button onclick="navigate('leaderboard')"
+                class="btn-game btn-basil text-white font-display font-semibold px-6 py-3 rounded-2xl text-sm">
+                🏆 ดูประวัติและอันดับคะแนน
+              </button>
+              <button onclick="navigate('home')"
+                class="px-6 py-3 rounded-2xl border border-amber-300 bg-parchment hover:bg-amber-100 font-display font-semibold text-sm text-skillet transition-colors">
+                📖 เลือกเมนูอื่น
+              </button>
+            </div>
+          </div>
+
+          <!-- Complete Recipe Card for Review -->
+          <div class="bg-white rounded-3xl border border-amber-200 p-6 shadow-sm space-y-4">
+            <h3 class="font-display font-bold text-lg text-skillet">📝 สรุปสูตรฉบับสมบูรณ์ไว้ทบทวน</h3>
+            <ol class="space-y-3">
+              ${State.game.correctSteps.map((st, i) => `
+                <li class="p-3.5 rounded-2xl bg-cream border border-amber-100 flex items-start gap-3">
+                  <span class="w-7 h-7 rounded-lg bg-basil-500 text-white font-display font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+                  <div>
+                    <h4 class="font-display font-bold text-sm text-skillet">${st.phase_emoji || '🍳'} ${escapeHtml(st.title)}</h4>
+                    <p class="text-xs text-neutral-600 mt-0.5">${escapeHtml(st.instruction)}</p>
+                    ${st.chef_tip ? `<p class="text-xs text-basil-600 font-medium mt-1">💡 เคล็ดลับ: ${escapeHtml(st.chef_tip)}</p>` : ''}
+                  </div>
+                </li>
+              `).join('')}
+            </ol>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       14. VIEW 5: LEADERBOARD & GAMEPLAY HISTORY
+       ========================================================================= */
+    function renderLeaderboard() {
+      const root = document.getElementById('app-root');
+      const logs = State.logs || [];
+
+      const topScores = [...logs].sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 5);
+
+      root.innerHTML = `
+        <div class="space-y-6 animate-pop">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display font-extrabold text-2xl text-skillet">🏆 กระดานคะแนนและประวัติการเรียนรู้</h2>
+              <p class="text-sm text-amber-900/75">
+                ${AdminAuth.isAdmin()
+                  ? `ข้อมูลจากตาราง <code class="bg-parchment px-1.5 py-0.5 rounded font-mono text-xs">gameplay_logs</code> (${DB.mode === 'turso' ? 'Turso Cloud DB' : 'Local Demo DB'})`
+                  : 'สถิติคะแนนสูงสุดและประวัติการฝึกทำอาหารทั้งหมด'
+                }
+              </p>
+            </div>
+            <button onclick="navigate('home')" class="btn-game btn-primary text-white font-display font-semibold px-4 py-2.5 rounded-xl text-sm">
+              🍳 กลับไปเล่นเกม
+            </button>
+          </div>
+
+          ${logs.length === 0 ? `
+            <div class="bg-white rounded-3xl border border-amber-200 p-12 text-center space-y-3">
+              <div class="text-5xl">🍽️</div>
+              <h3 class="font-display font-bold text-lg text-skillet">ยังไม่มีประวัติการเล่น</h3>
+              <p class="text-sm text-neutral-500">ลองเลือกเมนูแล้วลากบล็อกขั้นตอนให้สำเร็จ คะแนนจะถูกบันทึกที่นี่ทันที!</p>
+              <button onclick="navigate('home')" class="btn-game btn-primary text-white font-display font-semibold px-6 py-3 rounded-2xl text-sm mt-2">
+                เริ่มเล่นเมนูแรก
+              </button>
+            </div>
+          ` : `
+            <!-- Top 5 Hall of Fame -->
+            <div class="bg-gradient-to-br from-skillet to-neutral-800 text-white rounded-3xl p-5 sm:p-6 shadow-lg">
+              <h3 class="font-display font-bold text-base text-yolk-400 mb-4">👑 อันดับคะแนนสูงสุด (Top 5)</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                ${topScores.map((item, idx) => `
+                  <div class="bg-white/10 border border-white/15 rounded-2xl p-3.5 space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="font-display font-extrabold text-lg text-yolk-400">#${idx + 1}</span>
+                      <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-display">${item.accuracy}%</span>
+                    </div>
+                    <p class="font-display font-bold text-sm truncate">${escapeHtml(item.player_name)}</p>
+                    <p class="text-xs text-neutral-300 truncate">${escapeHtml(item.recipe_name)}</p>
+                    <p class="font-display font-extrabold text-xl text-white pt-1">${item.score} <span class="text-xs font-normal text-neutral-300">pts</span></p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Full Log Table -->
+            <div class="bg-white rounded-3xl border border-amber-200 overflow-hidden shadow-sm">
+              <div class="px-5 py-4 border-b border-amber-100 flex items-center justify-between">
+                <h3 class="font-display font-bold text-base text-skillet">ประวัติการเล่นล่าสุด (${logs.length} รายการ)</h3>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-parchment/80 text-xs font-display uppercase text-amber-900">
+                    <tr>
+                      <th class="px-4 py-3">ผู้เล่น</th>
+                      <th class="px-4 py-3">เมนูอาหาร</th>
+                      <th class="px-4 py-3 text-center">คะแนน</th>
+                      <th class="px-4 py-3 text-center">ความแม่นยำ</th>
+                      <th class="px-4 py-3 text-center">ผลประเมิน</th>
+                      <th class="px-4 py-3">เวลา</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-amber-100">
+                    ${logs.map(row => `
+                      <tr class="hover:bg-cream/80 transition-colors">
+                        <td class="px-4 py-3 font-display font-semibold text-skillet">${escapeHtml(row.player_name)}</td>
+                        <td class="px-4 py-3">${escapeHtml(row.recipe_name)}</td>
+                        <td class="px-4 py-3 text-center font-display font-bold text-chili-600">${row.score}</td>
+                        <td class="px-4 py-3 text-center font-display font-semibold">${row.accuracy}%</td>
+                        <td class="px-4 py-3 text-center">
+                          <span class="px-2.5 py-0.5 rounded-full text-xs font-display font-semibold ${
+                            row.status === 'เชี่ยวชาญ' ? 'bg-basil-100 text-basil-600' :
+                            row.status === 'ผ่านเกณฑ์' ? 'bg-yolk-100 text-amber-800' : 'bg-red-100 text-red-700'
+                          }">${escapeHtml(row.status)}</span>
+                        </td>
+                        <td class="px-4 py-3 text-xs text-neutral-500 whitespace-nowrap">${formatDateTime(row.played_at)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function formatDateTime(val) {
+      if (!val) return '-';
+      try {
+        const d = new Date(val.includes('T') ? val : val.replace(' ', 'T') + 'Z');
+        if (isNaN(d.getTime())) return val;
+        return d.toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+      } catch (_) {
+        return val;
+      }
+    }
+
+    /* =========================================================================
+       15. VIEW 6: CREATE NEW RECIPE (FULL CRUD DEMO FOR DATABASE PROJECT)
+       ========================================================================= */
+    function renderCreateRecipe() {
+      const root = document.getElementById('app-root');
+      root.innerHTML = `
+        <div class="max-w-3xl mx-auto space-y-6 animate-pop">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-display font-extrabold text-2xl text-skillet">➕ เพิ่มสูตรอาหารใหม่ลงฐานข้อมูล</h2>
+              <p class="text-sm text-amber-900/75">สร้างเมนูของตัวเองเพื่อเล่นเกมลากบล็อกได้ทันที (บันทึกลงตาราง recipes, ingredients_tools, cooking_steps)</p>
+            </div>
+          </div>
+
+          <form id="create-recipe-form" onsubmit="handleCreateRecipeSubmit(event)" class="bg-white rounded-3xl border border-amber-200 p-6 shadow-sm space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-display font-semibold text-sm mb-1">ชื่อเมนูอาหาร *</label>
+                <input required id="cr-name" type="text" placeholder="เช่น มาม่าผัดขี้เมา"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 focus:border-chili-500 outline-none text-sm" />
+              </div>
+              <div>
+                <label class="block font-display font-semibold text-sm mb-1">ระดับความยาก</label>
+                <select id="cr-diff" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-white outline-none text-sm font-display">
+                  <option value="ง่าย">ง่าย</option>
+                  <option value="ปานกลาง">ปานกลาง</option>
+                  <option value="ท้าทาย">ท้าทาย</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="sm:col-span-2">
+                <label class="block font-display font-semibold text-sm mb-1">คำอธิบายสั้นๆ *</label>
+                <input required id="cr-desc" type="text" placeholder="เรียนรู้การลวกเส้นให้เหนียวนุ่มและการผัดเครื่องขี้เมา"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 focus:border-chili-500 outline-none text-sm" />
+              </div>
+              <div>
+                <label class="block font-display font-semibold text-sm mb-1">เวลาทำ (นาที)</label>
+                <input required id="cr-time" type="number" min="1" max="180" value="15"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 focus:border-chili-500 outline-none text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-display font-semibold text-sm mb-1">วัตถุดิบ (พิมพ์ 1 บรรทัดต่อ 1 อย่าง) *</label>
+                <textarea required id="cr-ingredients" rows="4" placeholder="เส้นบะหมี่กึ่งสำเร็จรูป : 1 ห่อ&#10;พริกกระเทียมโขลก : 1 ช้อนโต๊ะ&#10;ใบกะเพรา : 1 หยิบมือ"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 focus:border-chili-500 outline-none text-sm"></textarea>
+              </div>
+              <div>
+                <label class="block font-display font-semibold text-sm mb-1">อุปกรณ์ (พิมพ์ 1 บรรทัดต่อ 1 อย่าง) *</label>
+                <textarea required id="cr-tools" rows="4" placeholder="หม้อต้มน้ำ : 1 ใบ&#10;กระทะและตะหลิว : 1 ชุด"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 focus:border-chili-500 outline-none text-sm"></textarea>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-display font-semibold text-sm mb-1">
+                ขั้นตอนการทำที่ถูกต้อง (เรียงตามลำดับ 1 บรรทัดต่อ 1 ขั้น • อย่างน้อย 3 ขั้น) *
+              </label>
+              <textarea required id="cr-steps" rows="5" placeholder="ต้มน้ำเดือดลวกเส้นพอสุกแล้วพักไว้&#10;เจียวพริกกระเทียมในกระทะให้หอม&#10;ใส่เนื้อสัตว์และผักลงผัดให้สุก&#10;ใส่เส้นและปรุงรส คลุกเคล้าให้เข้ากันแล้วเสิร์ฟ"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 focus:border-chili-500 outline-none text-sm"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-display font-semibold text-sm mb-1">
+                บล็อกตัวหลอก (ไม่บังคับ • 1 บรรทัด)
+              </label>
+              <input id="cr-distractor" type="text" placeholder="เช่น แช่เส้นในน้ำเย็นจัดแล้วนำลงผัดโดยไม่ลวก"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 focus:border-chili-500 outline-none text-sm" />
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <button type="button" onclick="navigate('home')" class="px-5 py-2.5 rounded-xl border border-amber-300 font-display font-semibold text-sm text-skillet hover:bg-parchment">
+                ยกเลิก
+              </button>
+              <button type="submit" id="btn-submit-recipe" class="btn-game btn-basil text-white font-display font-bold px-6 py-3 rounded-xl text-sm">
+                💾 บันทึกสูตรลงฐานข้อมูล
+              </button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    async function handleCreateRecipeSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('cr-name').value.trim();
+      const difficulty = document.getElementById('cr-diff').value;
+      const description = document.getElementById('cr-desc').value.trim();
+      const cook_time_min = parseInt(document.getElementById('cr-time').value, 10) || 15;
+
+      const parsePairs = (text) => text.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+        const [itemName, amount] = line.split(':').map(s => s.trim());
+        return { name: itemName, amount: amount || 'ตามเหมาะสม' };
+      });
+
+      const ingredients = parsePairs(document.getElementById('cr-ingredients').value);
+      const tools = parsePairs(document.getElementById('cr-tools').value);
+      const stepLines = document.getElementById('cr-steps').value.split('\n').map(l => l.trim()).filter(Boolean);
+      const distractorLine = document.getElementById('cr-distractor').value.trim();
+
+      if (stepLines.length < 3) {
+        showToast('กรุณากรอกขั้นตอนการทำอย่างน้อย 3 ขั้นตอน', 'warning');
+        return;
+      }
+
+      const emojis = ['🥣', '🔥', '🍳', '🧂', '🌿', '🍽️'];
+      const steps = stepLines.map((line, i) => ({
+        step_order: i + 1,
+        title: line.length > 36 ? line.slice(0, 36) + '...' : line,
+        instruction: line,
+        chef_tip: `ขั้นตอนที่ ${i + 1} ของเมนู ${name}`,
+        hint: `เป็นลำดับที่ ${i + 1} ของการทำ ${name}`,
+        is_distractor: 0,
+        phase_emoji: emojis[i % emojis.length],
+      }));
+
+      if (distractorLine) {
+        steps.push({
+          step_order: 0,
+          title: distractorLine.length > 36 ? distractorLine.slice(0, 36) + '...' : distractorLine,
+          instruction: distractorLine,
+          chef_tip: 'ข้อนี้คือบล็อกตัวหลอกของเมนูนี้!',
+          hint: '',
+          is_distractor: 1,
+          phase_emoji: '⚠️',
+        });
+      }
+
+      const btn = document.getElementById('btn-submit-recipe');
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึก...';
+
+      try {
+        const res = await DB.createRecipe({
+          name,
+          english_name: 'Custom Recipe',
+          description,
+          difficulty,
+          cook_time_min,
+          category: 'เมนูที่ผู้ใช้สร้าง',
+          icon_key: 'custom',
+          ingredients,
+          tools,
+          steps,
+        });
+        showToast(`เพิ่มเมนู "${name}" ลงฐานข้อมูล (${res.savedTo === 'turso' ? 'Turso' : 'Local'}) สำเร็จ!`, 'success');
+        navigate('home');
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาดในการบันทึก: ' + err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = '💾 บันทึกสูตรลงฐานข้อมูล';
+      }
+    }
+
+    /* =========================================================================
+       16. TURSO MODAL & SETTINGS HANDLERS (ADMIN ONLY)
+       ========================================================================= */
+    function openDbModal(tab = 'connect') {
+      if (!AdminAuth.isAdmin()) {
+        AdminAuth.openLoginModal(() => openDbModal(tab));
+        return;
+      }
+
+      const modal = document.getElementById('db-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('input-turso-url').value = DB.tursoUrl || '';
+      document.getElementById('input-turso-token').value = DB.tursoToken || '';
+      document.getElementById('sql-schema-preview').textContent = SCHEMA_STATEMENTS.join('\n\n');
+      updateDbConnectionBanner();
+      switchDbTab(tab);
+    }
+
+    function closeDbModal() {
+      const modal = document.getElementById('db-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchDbTab(tab) {
+      ['connect', 'guide', 'schema'].forEach(t => {
+        const panel = document.getElementById('db-tab-' + t);
+        const btn = document.getElementById('tab-btn-' + t);
+        if (t === tab) {
+          panel.classList.remove('hidden');
+          btn.className = 'px-4 py-2 text-sm font-display font-bold rounded-t-xl border-b-2 border-chili-500 text-chili-600 bg-cream transition-colors';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'px-4 py-2 text-sm font-display font-medium rounded-t-xl border-b-2 border-transparent text-amber-900/70 hover:text-skillet transition-colors';
+        }
+      });
+    }
+
+    function updateDbConnectionBanner() {
+      const banner = document.getElementById('db-connection-banner');
+      if (!banner) return;
+      if (DB.mode === 'turso') {
+        banner.className = 'p-4 rounded-2xl border border-emerald-300 bg-emerald-50 flex items-start gap-3';
+        banner.innerHTML = `
+          <span class="text-xl">🟢</span>
+          <div class="text-xs sm:text-sm text-emerald-950">
+            <b class="font-display block">กำลังเชื่อมต่อ Turso Cloud Database</b>
+            <span class="font-mono text-xs break-all">${escapeHtml(DB.normalizeTursoEndpoint(DB.tursoUrl))}</span>
+          </div>
+        `;
+      } else {
+        banner.className = 'p-4 rounded-2xl border border-amber-300 bg-amber-50 flex items-start gap-3';
+        banner.innerHTML = `
+          <span class="text-xl">🟡</span>
+          <div class="text-xs sm:text-sm text-amber-950">
+            <b class="font-display block">กำลังใช้งานโหมด Local Demo DB (ออฟไลน์)</b>
+            <span>กรอก Turso URL และ Auth Token ด้านล่างเพื่อเชื่อมต่อฐานข้อมูลออนไลน์จริง</span>
+          </div>
+        `;
+      }
+    }
+
+    function toggleTokenVisibility() {
+      const inp = document.getElementById('input-turso-token');
+      const btn = document.getElementById('btn-toggle-token');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = 'ซ่อน';
+      } else {
+        inp.type = 'password';
+        btn.textContent = 'แสดง';
+      }
+    }
+
+    function showTursoOutput(msg, isError = false) {
+      const out = document.getElementById('turso-test-output');
+      out.classList.remove('hidden');
+      out.className = `p-3.5 rounded-xl text-xs font-mono border ${isError ? 'bg-red-50 border-red-200 text-red-700' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}`;
+      out.textContent = msg;
+    }
+
+    async function handleConnectTurso() {
+      const url = document.getElementById('input-turso-url').value.trim();
+      const token = document.getElementById('input-turso-token').value.trim();
+      if (!url || !token) {
+        showTursoOutput('กรุณากรอกทั้ง Turso Database URL และ Auth Token', true);
+        return;
+      }
+
+      const btn = document.getElementById('btn-connect-turso');
+      btn.disabled = true;
+      showTursoOutput('กำลังทดสอบการเชื่อมต่อกับ Turso...');
+
+      try {
+        const t0 = performance.now();
+        await DB.tursoPipeline([{ sql: 'SELECT 1 AS ok', args: [] }], url, token);
+        const ms = Math.round(performance.now() - t0);
+
+        DB.saveConfig('turso', url, token);
+        updateDbConnectionBanner();
+        showTursoOutput(`✅ เชื่อมต่อ Turso สำเร็จ! (ตอบสนองใน ${ms} ms) — หากเพิ่งสร้าง DB ใหม่ ให้กดปุ่ม "สร้าง 4 ตาราง + ลงเมนูตั้งต้น"`);
+        showToast('เชื่อมต่อ Turso Cloud DB สำเร็จ!', 'success');
+        if (State.view === 'home' || State.view === 'leaderboard') {
+          navigate(State.view);
+        }
+      } catch (err) {
+        showTursoOutput('❌ เชื่อมต่อไม่สำเร็จ: ' + err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function handleInitTursoSchema() {
+      const url = document.getElementById('input-turso-url').value.trim() || DB.tursoUrl;
+      const token = document.getElementById('input-turso-token').value.trim() || DB.tursoToken;
+      if (!url || !token) {
+        showTursoOutput('กรุณากรอก Turso Database URL และ Auth Token ก่อนสร้างตาราง', true);
+        return;
+      }
+
+      const btn = document.getElementById('btn-seed-turso');
+      btn.disabled = true;
+      showTursoOutput('กำลังสร้างตารางทั้ง 4 ตารางและเพิ่มข้อมูลเมนูอาหารตั้งต้นลง Turso...');
+
+      try {
+        const res = await DB.initAndSeedTurso(url, token);
+        DB.saveConfig('turso', url, token);
+        updateDbConnectionBanner();
+        if (res.seeded) {
+          showTursoOutput(`🎉 สร้าง 4 ตารางและเพิ่มเมนูตั้งต้น ${res.count} เมนูลง Turso เรียบร้อยแล้ว!`);
+          showToast('สร้างตารางและลงข้อมูลบน Turso สำเร็จ!', 'success');
+        } else {
+          showTursoOutput(`✅ ตรวจสอบตารางครบถ้วนแล้ว (พบเมนูในฐานข้อมูล Turso แล้ว ${res.existingCount} เมนู)`);
+          showToast('ตารางพร้อมใช้งานแล้ว!', 'info');
+        }
+        navigate('home');
+      } catch (err) {
+        showTursoOutput('❌ สร้างตารางไม่สำเร็จ: ' + err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function switchToLocalMode() {
+      DB.saveConfig('local', DB.tursoUrl, DB.tursoToken);
+      updateDbConnectionBanner();
+      showToast('สลับกลับมาใช้งาน Local Demo DB แล้ว', 'info');
+      navigate('home');
+    }
+
+    function resetLocalDemoData() {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.LOCAL_DB);
+      } catch (_) {}
+      DB.ensureLocalSeed();
+      showToast('รีเซ็ตข้อมูล Local Demo เรียบร้อยแล้ว', 'info');
+      if (DB.mode === 'local') navigate('home');
+    }
+
+    function copySchemaSQL() {
+      const sql = SCHEMA_STATEMENTS.join('\n\n');
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = sql;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (ok) {
+          showToast('คัดลอกคำสั่ง SQL Schema แล้ว!', 'success');
+          return;
+        }
+      } catch (_) {}
+
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(sql).then(() => {
+          showToast('คัดลอกคำสั่ง SQL Schema แล้ว!', 'success');
+        }).catch(() => showToast('ไม่สามารถคัดลอกอัตโนมัติได้', 'warning'));
+      }
+    }
+
+    function toggleSound() {
+      SoundFX.enabled = !SoundFX.enabled;
+      try {
+        localStorage.setItem(STORAGE_KEYS.SOUND_ENABLED, String(SoundFX.enabled));
+      } catch (_) {}
+      updateSoundIcon();
+      if (SoundFX.enabled) SoundFX.pickup();
+    }
+
+    function updateSoundIcon() {
+      const icon = document.getElementById('sound-icon');
+      if (icon) icon.textContent = SoundFX.enabled ? '🔊' : '🔇';
+    }
+
+    /* =========================================================================
+       17. BOOTSTRAP ON WINDOW LOAD
+       ========================================================================= */
+    window.addEventListener('load', () => {
+      SoundFX.init();
+      updateSoundIcon();
+
+      try {
+        const savedName = localStorage.getItem(STORAGE_KEYS.PLAYER_NAME);
+        if (savedName) State.playerName = savedName;
+      } catch (_) {}
+
+      AdminAuth.init();
+      DB.init();
+      navigate('home');
+
+      // คีย์ลัดสำหรับ Admin: กด Ctrl+Shift+A (หรือ Cmd+Shift+A) เพื่อเปิดหน้าเข้าสู่ระบบผู้ดูแล
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          if (AdminAuth.isAdmin()) {
+            openDbModal('connect');
+          } else {
+            AdminAuth.openLoginModal();
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
