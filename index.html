@@ -549,16 +549,16 @@
     /* =========================================================================
        1. CONFIGURATION & DEFAULT DATABASE SCHEMA
        =========================================================================
-       หากต้องการให้เว็บเชื่อม Turso อัตโนมัติเมื่อเปิดจาก GitHub Pages
-       สามารถใส่ค่าด้านล่างนี้ (หรือปล่อยว่างไว้แล้วกรอกผ่านหน้าต่างตั้งค่าในแอป)
+       ค่า Placeholder ด้านล่างจะถูกแทนที่อัตโนมัติตอน Deploy ผ่าน GitHub Actions
+       เพื่อไม่ให้มี Turso URL, Token หรือรหัสผ่าน Admin จริงหลุดอยู่ในโค้ดบน GitHub
     */
-    // ค่า Placeholder จะถูกแทนที่อัตโนมัติตอน Deploy ผ่าน GitHub Actions
     const DEPLOY_CONFIG = {
       key: '__TURSO_ENC_KEY__',
       payload: '__TURSO_ENC_PAYLOAD__',
       adminHash: '__ADMIN_PASSWORD_HASH__',
     };
 
+    // ถอดรหัส Turso URL + Token ที่ถูกเข้ารหัสไว้ในขั้นตอน GitHub Actions Deploy
     function decodeDeployTurso() {
       const { key, payload } = DEPLOY_CONFIG;
       if (!key || !payload || key.startsWith('__') || payload.startsWith('__')) {
@@ -578,6 +578,7 @@
       }
     }
 
+    // แปลงข้อความเป็น SHA-256 Hash (Hex) สำหรับตรวจสอบรหัสผ่าน Admin แบบทางเดียว
     async function sha256Hex(text) {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
       return Array.from(new Uint8Array(buf))
@@ -587,9 +588,17 @@
 
     const DEFAULT_TURSO_CONFIG = decodeDeployTurso();
 
-    // ใช้เฉพาะตอนเปิดทดสอบไฟล์ในเครื่องก่อน Deploy ขึ้น GitHub Actions
+    // รหัสผ่านสำรองสำหรับทดสอบเปิดไฟล์ในเครื่องก่อน Deploy ผ่าน GitHub Actions
     const ADMIN_CONFIG = {
       password: 'admin1234',
+    };
+
+    const STORAGE_KEYS = {
+      TURSO_CONFIG: 'cookbook_turso_config_v1',
+      LOCAL_DB: 'cookbook_local_db_v1',
+      PLAYER_NAME: 'cookbook_player_name_v1',
+      SOUND_ENABLED: 'cookbook_sound_v1',
+      ADMIN_SESSION: 'cookbook_admin_unlocked_v1',
     };
 
     /* =========================================================================
@@ -684,7 +693,7 @@
           }
         }
       },
-      
+
       logout() {
         this.unlocked = false;
         try {
