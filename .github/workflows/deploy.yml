@@ -1,0 +1,75 @@
+name: Deploy Cookbook Game to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inject Secrets (Encode Turso + SHA-256 Admin)
+        env:
+          TURSO_URL: ${{ secrets.TURSO_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          mkdir -p dist
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+
+            const url = (process.env.TURSO_URL || "").trim();
+            const token = (process.env.TURSO_AUTH_TOKEN || "").trim();
+            const adminPass = (process.env.ADMIN_PASSWORD || "admin1234").trim();
+
+            let html = fs.readFileSync("index.html", "utf8");
+
+            // 1) เข้ารหัส Turso URL + Token ด้วย XOR + Base64 (สุ่มคีย์ใหม่ทุกรอบ Deploy)
+            if (url && token) {
+              const key = crypto.randomBytes(16).toString("hex");
+              const plainBytes = Buffer.from(JSON.stringify({ url, token }), "utf8");
+              const keyBytes = Buffer.from(key, "utf8");
+              const enc = Buffer.alloc(plainBytes.length);
+              for (let i = 0; i < plainBytes.length; i++) {
+                enc[i] = plainBytes[i] ^ keyBytes[i % keyBytes.length];
+              }
+              const payload = enc.toString("base64");
+              html = html.split("__TURSO_ENC_KEY__").join(key);
+              html = html.split("__TURSO_ENC_PAYLOAD__").join(payload);
+            }
+
+            // 2) ทำ SHA-256 Hash ให้รหัสผ่าน Admin (ทางเดียว ไม่มีรหัสจริงในไฟล์)
+            const adminHash = crypto.createHash("sha256").update(adminPass, "utf8").digest("hex");
+            html = html.split("__ADMIN_PASSWORD_HASH__").join(adminHash);
+
+            fs.writeFileSync("dist/index.html", html, "utf8");
+          '
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./dist"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
