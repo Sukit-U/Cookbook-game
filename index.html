@@ -495,7 +495,7 @@
         <div id="db-tab-guide" class="hidden space-y-4 text-sm leading-relaxed">
           <div class="p-4 rounded-2xl bg-basil-50 border border-basil-500/25">
             <h3 class="font-display font-bold text-basil-600 text-base mb-1">ขั้นตอนเชื่อมต่อ Turso ผ่าน GitHub Pages (ทุกอุปกรณ์)</h3>
-            <p class="text-amber-950/80">ไฟล์ <code class="bg-white px-1.5 py-0.5 rounded font-mono text-xs">index.html</code> นี้ทำงานบน GitHub Pages ได้โดยตรง ไม่ต้องใช้ Vercel และไม่ต้องฝัง Token ลงในซอร์สโค้ด</p>
+            <p class="text-amber-950/80">ไฟล์ <code class="bg-white px-1.5 py-0.5 rounded font-mono text-xs">index.html</code> นี้ทำงานบน GitHub Pages ได้โดยตรง รองรับทั้ง GitHub Actions Secrets และลิงก์เชื่อมข้ามเครื่องโดยไม่ต้องฝัง Token ในโค้ด</p>
           </div>
 
           <ol class="space-y-3 list-decimal list-inside">
@@ -512,9 +512,9 @@
               </p>
             </li>
             <li class="p-3.5 bg-white rounded-2xl border border-amber-200/80">
-              <span class="font-display font-bold text-skillet">เชื่อมต่อในเครื่องแรกและสร้าง 4 ตาราง</span>
+              <span class="font-display font-bold text-skillet">ตั้งค่า GitHub Secrets หรือเชื่อมผ่านหน้าเว็บ</span>
               <p class="text-xs sm:text-sm text-neutral-600 mt-1 ml-5">
-                เปิดเว็บจาก GitHub Pages → เข้าโหมด <b>🔐 ผู้ดูแลระบบ</b> (หรือกด <code class="bg-amber-50 px-1 rounded">Ctrl+Shift+A</code>) → วาง URL และ Token → กด <b>"ทดสอบและเชื่อมต่อ Turso"</b> แล้วกด <b>"สร้าง 4 ตาราง + ลงเมนูตั้งต้น"</b>
+                ใส่ <code class="bg-amber-50 px-1 rounded">TURSO_URL</code>, <code class="bg-amber-50 px-1 rounded">TURSO_AUTH_TOKEN</code>, <code class="bg-amber-50 px-1 rounded">ADMIN_PASSWORD</code> ใน GitHub Secrets เพื่อเชื่อมต่อและสร้าง 4 ตารางอัตโนมัติทุกเครื่อง หรือกรอกผ่านโหมด <b>🔐 ผู้ดูแลระบบ</b>
               </p>
             </li>
             <li class="p-3.5 bg-white rounded-2xl border border-amber-200/80">
@@ -1173,72 +1173,83 @@
       tursoToken: '',
       showBannerUrl: false,
       importedFromLink: false,
+      _schemaReadyPromise: null,
+      _schemaReadySig: '',
 
+      // เข้ารหัส URL + Token เป็น Base64 (UTF-8 Safe) สำหรับสร้างลิงก์ #turso=...
       encodeSharePayload(url, token) {
-        const json = JSON.stringify({ url: url.trim(), token: token.trim() });
-        const bytes = new TextEncoder().encode(json);
+        const jsonStr = JSON.stringify({ url: url.trim(), token: token.trim() });
+        const bytes = new TextEncoder().encode(jsonStr);
         let bin = '';
-        bytes.forEach(b => { bin += String.fromCharCode(b); });
-        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        for (let i = 0; i < bytes.length; i++) {
+          bin += String.fromCharCode(bytes[i]);
+        }
+        return btoa(bin);
       },
 
+      // ถอดรหัส Base64 จากลิงก์ #turso=...
       decodeSharePayload(encoded) {
-        const clean = decodeURIComponent(encoded).trim();
-        const b64 = clean.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (clean.length % 4)) % 4);
-        const bin = atob(b64);
-        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-        const json = new TextDecoder().decode(bytes);
-        return JSON.parse(json);
+        const bin = atob(encoded);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        return JSON.parse(new TextDecoder().decode(bytes));
       },
 
-      // นำเข้า Turso URL + Token จากลิงก์ #turso=... หรือ #url=...&token=... แล้วลบทิ้งจาก Address Bar ทันที
+      // อ่านลิงก์เชื่อมเครื่อง (#turso=...) แล้วบันทึกพร้อมลบออกจาก Address Bar ทันที
       importFromUrlHash() {
         const hash = window.location.hash || '';
-        if (!hash || hash.length < 2) return false;
+        if (!hash.startsWith('#turso=')) return false;
 
-        let url = '';
-        let token = '';
-        let matched = false;
-
+        let success = false;
         try {
-          if (hash.startsWith('#turso=')) {
-            matched = true;
-            const parsed = this.decodeSharePayload(hash.slice('#turso='.length));
-            url = String(parsed?.url || '').trim();
-            token = String(parsed?.token || '').trim();
-          } else if (hash.includes('url=') && hash.includes('token=')) {
-            matched = true;
-            const params = new URLSearchParams(hash.slice(1));
-            url = String(params.get('url') || '').trim();
-            token = String(params.get('token') || '').trim();
+          const encoded = decodeURIComponent(hash.slice('#turso='.length));
+          const parsed = this.decodeSharePayload(encoded);
+          const url = String(parsed?.url || '').trim();
+          const token = String(parsed?.token || '').trim();
+          if (url && token) {
+            this.saveConfig('turso', url, token);
+            this.importedFromLink = true;
+            success = true;
           }
         } catch (_) {
-          matched = true;
+          success = false;
+        } finally {
+          // ซ่อนรหัสออกจากแถบ URL ของเบราว์เซอร์ทันที
+          try {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          } catch (_) {}
         }
+        return success;
+      },
 
-        if (!matched) return false;
+      // สร้างลิงก์ข้ามเครื่องสำหรับคัดลอกไปเปิดบนมือถือหรืออุปกรณ์อื่น
+      buildShareLink(url, token) {
+        const cleanUrl = (url || '').trim();
+        const cleanToken = (token || '').trim();
+        if (!cleanUrl || !cleanToken) return '';
+        const payload = this.encodeSharePayload(cleanUrl, cleanToken);
+        const base = window.location.origin && window.location.origin !== 'null'
+          ? window.location.origin + window.location.pathname
+          : window.location.href.split('#')[0];
+        return `${base}#turso=${encodeURIComponent(payload)}`;
+      },
 
-        // ลบ Token และ URL ออกจากช่อง Address Bar ทันทีเพื่อซ่อนรหัส
-        try {
-          window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        } catch (_) {
-          window.location.hash = '';
-        }
-
-        if (url && token) {
-          this.saveConfig('turso', url, token);
-          this.importedFromLink = true;
-          return true;
-        }
-        return false;
+      // ปิดบังข้อความตรงกลางของ URL เพื่อไม่ให้เห็นเต็มๆ บนหน้าจอ
+      maskUrl(rawUrl) {
+        const endpoint = this.normalizeTursoEndpoint(rawUrl);
+        if (!endpoint) return '••••••••';
+        if (endpoint.length <= 24) return '••••••••••••••••';
+        return `${endpoint.slice(0, 12)}••••••••${endpoint.slice(-14)}`;
       },
 
       init() {
-        // ตรวจสอบก่อนว่าเปิดมาจากลิงก์เชื่อมข้ามอุปกรณ์ (#turso=...) หรือไม่
-        const fromHash = this.importFromUrlHash();
+        // 1) ลำดับแรก: ถ้ารับลิงก์ #turso=... มา ให้บันทึกลงเครื่องแล้วล้างออกจาก URL
+        const gotFromLink = this.importFromUrlHash();
 
-        if (!fromHash) {
-          // โหลดการตั้งค่า Turso จาก localStorage หรือค่าเริ่มต้นในโค้ด
+        if (!gotFromLink) {
+          // 2) โหลดการตั้งค่า Turso จาก localStorage หรือค่าเริ่มต้นจาก GitHub Actions
           let saved = null;
           try {
             const raw = localStorage.getItem(STORAGE_KEYS.TURSO_CONFIG);
@@ -1373,15 +1384,13 @@
 
       // สร้างตารางทั้ง 4 ตาราง และลงข้อมูลตั้งต้นลง Turso หากยังไม่มีเมนู
       async initAndSeedTurso(customUrl = null, customToken = null) {
-        const createStmts = SCHEMA_STATEMENTS.map(sql => ({ sql, args: [] }));
-        await this.tursoPipeline(createStmts, customUrl, customToken);
-
-        const countRes = await this.tursoPipeline(
-          [{ sql: 'SELECT COUNT(*) AS cnt FROM recipes', args: [] }],
-          customUrl,
-          customToken
-        );
-        const existingCount = countRes[0]?.rows[0]?.cnt || 0;
+        const stmts = [
+          ...SCHEMA_STATEMENTS.map(sql => ({ sql, args: [] })),
+          { sql: 'SELECT COUNT(*) AS cnt FROM recipes', args: [] },
+        ];
+        const results = await this.tursoPipeline(stmts, customUrl, customToken);
+        const countRes = results[results.length - 1];
+        const existingCount = countRes?.rows[0]?.cnt || 0;
         if (existingCount > 0) {
           return { seeded: false, existingCount };
         }
@@ -1427,6 +1436,32 @@
         return { seeded: true, count: SEED_RECIPES.length };
       },
 
+      // ตรวจสอบและสร้าง 4 ตาราง + เมนูตั้งต้นบน Turso อัตโนมัติ (ทำงานครั้งเดียวต่อรอบการเชื่อมต่อ)
+      async ensureTursoReady(force = false) {
+        if (this.mode !== 'turso' || !this.tursoUrl || !this.tursoToken) return null;
+        const configSig = `${this.tursoUrl}|${this.tursoToken}`;
+        if (!force && this._schemaReadyPromise && this._schemaReadySig === configSig) {
+          return this._schemaReadyPromise;
+        }
+
+        this._schemaReadySig = configSig;
+        this._schemaReadyPromise = (async () => {
+          try {
+            const res = await this.initAndSeedTurso(this.tursoUrl, this.tursoToken);
+            if (res.seeded && AdminAuth.isAdmin()) {
+              showToast(`สร้าง 4 ตารางและลงเมนูตั้งต้น ${res.count} เมนูบน Turso อัตโนมัติแล้ว!`, 'success');
+            }
+            return res;
+          } catch (err) {
+            // รีเซ็ตสถานะเพื่อให้ลองใหม่ได้เมื่อเครือข่ายกลับมาหรืออัปเดต Token
+            this._schemaReadyPromise = null;
+            throw err;
+          }
+        })();
+
+        return this._schemaReadyPromise;
+      },
+
       // ---------- LOCAL FALLBACK DB (LocalStorage) ----------
       ensureLocalSeed() {
         try {
@@ -1466,6 +1501,8 @@
         this.mode = mode;
         this.tursoUrl = url;
         this.tursoToken = token;
+        this._schemaReadyPromise = null;
+        this._schemaReadySig = '';
         try {
           localStorage.setItem(STORAGE_KEYS.TURSO_CONFIG, JSON.stringify({ mode, url, token }));
         } catch (_) {}
@@ -1495,6 +1532,7 @@
       async getRecipes() {
         if (this.mode === 'turso') {
           try {
+            await this.ensureTursoReady();
             const res = await this.tursoQuery(`
               SELECT r.*,
                 (SELECT COUNT(*) FROM cooking_steps cs WHERE cs.recipe_id = r.id AND cs.is_distractor = 0) AS step_count
@@ -1525,6 +1563,7 @@
       async getRecipeDetail(recipeId) {
         if (this.mode === 'turso') {
           try {
+            await this.ensureTursoReady();
             const [rRes, iRes, sRes] = await this.tursoPipeline([
               { sql: 'SELECT * FROM recipes WHERE id = ?', args: [recipeId] },
               { sql: 'SELECT * FROM ingredients_tools WHERE recipe_id = ? ORDER BY id ASC', args: [recipeId] },
@@ -1552,6 +1591,7 @@
       async saveGameplayLog(log) {
         if (this.mode === 'turso') {
           try {
+            await this.ensureTursoReady();
             await this.tursoQuery(
               `INSERT INTO gameplay_logs
                (player_name, recipe_id, recipe_name, game_mode, score, accuracy, correct_count, wrong_count, hints_used, status)
@@ -1589,6 +1629,7 @@
       async getGameplayLogs() {
         if (this.mode === 'turso') {
           try {
+            await this.ensureTursoReady();
             const res = await this.tursoQuery(`SELECT * FROM gameplay_logs ORDER BY id DESC LIMIT 50`);
             return res.rows;
           } catch (err) {
@@ -1603,6 +1644,7 @@
 
       async createRecipe(payload) {
         if (this.mode === 'turso') {
+          await this.ensureTursoReady();
           const [ins] = await this.tursoPipeline([{
             sql: `INSERT INTO recipes (name, english_name, description, difficulty, cook_time_min, category, icon_key)
                   VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -3126,108 +3168,6 @@
     /* =========================================================================
        16. TURSO MODAL & SETTINGS HANDLERS (ADMIN ONLY)
        ========================================================================= */
-    function maskUrlForDisplay(rawUrl) {
-      const endpoint = DB.normalizeTursoEndpoint(rawUrl);
-      if (!endpoint) return '';
-      try {
-        const u = new URL(endpoint);
-        const host = u.hostname;
-        if (host.length <= 12) return `${u.protocol}//••••••••${u.pathname}`;
-        return `${u.protocol}//${host.slice(0, 4)}••••••${host.slice(-8)}${u.pathname}`;
-      } catch (_) {
-        return 'https://••••••••/v2/pipeline';
-      }
-    }
-
-    function setFieldHidden(inputId, btnId, hidden = true) {
-      const inp = document.getElementById(inputId);
-      const btn = document.getElementById(btnId);
-      if (!inp || !btn) return;
-      inp.type = hidden ? 'password' : 'text';
-      btn.textContent = hidden ? 'แสดง' : 'ซ่อน';
-    }
-
-    function toggleFieldVisibility(inputId, btnId) {
-      const inp = document.getElementById(inputId);
-      if (!inp) return;
-      setFieldHidden(inputId, btnId, inp.type !== 'password');
-    }
-
-    function toggleUrlVisibility() {
-      toggleFieldVisibility('input-turso-url', 'btn-toggle-url');
-    }
-
-    function toggleTokenVisibility() {
-      toggleFieldVisibility('input-turso-token', 'btn-toggle-token');
-    }
-
-    function toggleShareLinkVisibility() {
-      toggleFieldVisibility('input-share-link', 'btn-toggle-share-link');
-    }
-
-    function maskAllSensitiveFields() {
-      setFieldHidden('input-turso-url', 'btn-toggle-url', true);
-      setFieldHidden('input-turso-token', 'btn-toggle-token', true);
-      setFieldHidden('input-share-link', 'btn-toggle-share-link', true);
-    }
-
-    function buildCrossDeviceShareUrl(url, token) {
-      const cleanUrl = (url || '').trim();
-      const cleanToken = (token || '').trim();
-      if (!cleanUrl || !cleanToken) return '';
-      const base = window.location.href.split('#')[0];
-      const payload = DB.encodeSharePayload(cleanUrl, cleanToken);
-      return `${base}#turso=${payload}`;
-    }
-
-    function refreshShareLinkField() {
-      const shareInp = document.getElementById('input-share-link');
-      if (!shareInp) return;
-      const url = (document.getElementById('input-turso-url')?.value || DB.tursoUrl || '').trim();
-      const token = (document.getElementById('input-turso-token')?.value || DB.tursoToken || '').trim();
-      shareInp.value = buildCrossDeviceShareUrl(url, token);
-    }
-
-    function copyTextToClipboard(text, successMsg) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        const ok = document.execCommand('copy');
-        ta.remove();
-        if (ok) {
-          showToast(successMsg, 'success');
-          return true;
-        }
-      } catch (_) {}
-
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(text).then(() => {
-          showToast(successMsg, 'success');
-        }).catch(() => showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณากดปุ่ม "แสดง" แล้วคัดลอกเอง', 'warning'));
-        return true;
-      }
-      showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณากดปุ่ม "แสดง" แล้วคัดลอกเอง', 'warning');
-      return false;
-    }
-
-    function handleCopyShareLink() {
-      const url = (document.getElementById('input-turso-url')?.value || DB.tursoUrl || '').trim();
-      const token = (document.getElementById('input-turso-token')?.value || DB.tursoToken || '').trim();
-      if (!url || !token) {
-        showTursoOutput('กรุณากรอก Turso Database URL และ Auth Token ก่อนสร้างลิงก์ข้ามเครื่อง', true);
-        showToast('กรุณากรอก URL และ Token ก่อนสร้างลิงก์', 'warning');
-        return;
-      }
-      const shareUrl = buildCrossDeviceShareUrl(url, token);
-      refreshShareLinkField();
-      setFieldHidden('input-share-link', 'btn-toggle-share-link', true);
-      copyTextToClipboard(shareUrl, 'คัดลอกลิงก์เชื่อมข้ามเครื่องแล้ว! นำไปเปิดบนอุปกรณ์อื่นได้เลย');
-    }
-
     function openDbModal(tab = 'connect') {
       if (!AdminAuth.isAdmin()) {
         AdminAuth.openLoginModal(() => openDbModal(tab));
@@ -3242,18 +3182,33 @@
       document.getElementById('input-turso-url').value = DB.tursoUrl || '';
       document.getElementById('input-turso-token').value = DB.tursoToken || '';
       document.getElementById('sql-schema-preview').textContent = SCHEMA_STATEMENTS.join('\n\n');
-      refreshShareLinkField();
       maskAllSensitiveFields();
+      refreshShareLinkField();
       updateDbConnectionBanner();
       switchDbTab(tab);
     }
 
     function closeDbModal() {
-      maskAllSensitiveFields();
-      DB.showBannerUrl = false;
       const modal = document.getElementById('db-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      maskAllSensitiveFields();
+    }
+
+    function maskAllSensitiveFields() {
+      const pairs = [
+        ['input-turso-url', 'btn-toggle-url'],
+        ['input-turso-token', 'btn-toggle-token'],
+        ['input-share-link', 'btn-toggle-share-link'],
+      ];
+      pairs.forEach(([inputId, btnId]) => {
+        const inp = document.getElementById(inputId);
+        const btn = document.getElementById(btnId);
+        if (inp) inp.type = 'password';
+        if (btn) btn.textContent = 'แสดง';
+      });
     }
 
     function switchDbTab(tab) {
@@ -3270,18 +3225,13 @@
       });
     }
 
-    function toggleBannerUrlVisibility() {
-      DB.showBannerUrl = !DB.showBannerUrl;
-      updateDbConnectionBanner();
-    }
-
     function updateDbConnectionBanner() {
       const banner = document.getElementById('db-connection-banner');
       if (!banner) return;
       if (DB.mode === 'turso') {
         const displayUrl = DB.showBannerUrl
           ? DB.normalizeTursoEndpoint(DB.tursoUrl)
-          : maskUrlForDisplay(DB.tursoUrl);
+          : DB.maskUrl(DB.tursoUrl);
         banner.className = 'p-4 rounded-2xl border border-emerald-300 bg-emerald-50 flex items-start justify-between gap-3';
         banner.innerHTML = `
           <div class="flex items-start gap-3 min-w-0">
@@ -3292,20 +3242,112 @@
             </div>
           </div>
           <button type="button" onclick="toggleBannerUrlVisibility()"
-            class="px-2.5 py-1 rounded-lg bg-white/80 hover:bg-white border border-emerald-300 text-emerald-800 text-xs font-display font-medium shrink-0">
+            class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white border border-emerald-300 text-emerald-800 text-[11px] font-display font-semibold shrink-0 transition-colors">
             ${DB.showBannerUrl ? 'ซ่อน URL' : 'แสดง URL'}
           </button>
         `;
       } else {
-        banner.className = 'p-4 rounded-2xl border border-amber-300 bg-amber-50 flex items-start gap-3';
+        banner.className = 'p-4 rounded-2xl border border-amber-300 bg-amber-50 flex items-start justify-between gap-3';
         banner.innerHTML = `
-          <span class="text-xl">🟡</span>
-          <div class="text-xs sm:text-sm text-amber-950">
-            <b class="font-display block">กำลังใช้งานโหมด Local Demo DB (ออฟไลน์)</b>
-            <span>กรอก Turso URL และ Auth Token ด้านล่าง หรือเปิดผ่านลิงก์เชื่อมเครื่องเพื่อใช้ฐานข้อมูลออนไลน์</span>
+          <div class="flex items-start gap-3">
+            <span class="text-xl shrink-0">🟡</span>
+            <div class="text-xs sm:text-sm text-amber-950">
+              <b class="font-display block">กำลังใช้งานโหมด Local Demo DB (ออฟไลน์)</b>
+              <span>กรอก Turso URL และ Auth Token ด้านล่างเพื่อเชื่อมต่อฐานข้อมูลออนไลน์จริง</span>
+            </div>
           </div>
         `;
       }
+    }
+
+    function toggleBannerUrlVisibility() {
+      DB.showBannerUrl = !DB.showBannerUrl;
+      updateDbConnectionBanner();
+    }
+
+    function toggleUrlVisibility() {
+      const inp = document.getElementById('input-turso-url');
+      const btn = document.getElementById('btn-toggle-url');
+      if (!inp || !btn) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = 'ซ่อน';
+      } else {
+        inp.type = 'password';
+        btn.textContent = 'แสดง';
+      }
+    }
+
+    function toggleTokenVisibility() {
+      const inp = document.getElementById('input-turso-token');
+      const btn = document.getElementById('btn-toggle-token');
+      if (!inp || !btn) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = 'ซ่อน';
+      } else {
+        inp.type = 'password';
+        btn.textContent = 'แสดง';
+      }
+    }
+
+    function toggleShareLinkVisibility() {
+      const inp = document.getElementById('input-share-link');
+      const btn = document.getElementById('btn-toggle-share-link');
+      if (!inp || !btn) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = 'ซ่อน';
+      } else {
+        inp.type = 'password';
+        btn.textContent = 'แสดง';
+      }
+    }
+
+    function refreshShareLinkField() {
+      const linkInput = document.getElementById('input-share-link');
+      if (!linkInput) return;
+      const url = (document.getElementById('input-turso-url')?.value || DB.tursoUrl || '').trim();
+      const token = (document.getElementById('input-turso-token')?.value || DB.tursoToken || '').trim();
+      linkInput.value = url && token ? DB.buildShareLink(url, token) : '';
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (ok) {
+          showToast(successMsg, 'success');
+          return;
+        }
+      } catch (_) {}
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(successMsg, 'success'))
+          .catch(() => showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณากดปุ่ม "แสดง" แล้วคัดลอกด้วยตนเอง', 'warning'));
+      } else {
+        showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณากดปุ่ม "แสดง" แล้วคัดลอกด้วยตนเอง', 'warning');
+      }
+    }
+
+    function handleCopyShareLink() {
+      const url = (document.getElementById('input-turso-url')?.value || DB.tursoUrl || '').trim();
+      const token = (document.getElementById('input-turso-token')?.value || DB.tursoToken || '').trim();
+      if (!url || !token) {
+        showToast('กรุณากรอก Turso URL และ Auth Token ก่อนสร้างลิงก์ข้ามเครื่อง', 'warning');
+        return;
+      }
+      const shareUrl = DB.buildShareLink(url, token);
+      const linkInput = document.getElementById('input-share-link');
+      if (linkInput) linkInput.value = shareUrl;
+      copyTextToClipboard(shareUrl, 'คัดลอกลิงก์ข้ามเครื่องแล้ว! นำไปเปิดบนมือถือหรืออุปกรณ์อื่นได้เลย');
     }
 
     function showTursoOutput(msg, isError = false) {
@@ -3333,10 +3375,14 @@
         const ms = Math.round(performance.now() - t0);
 
         DB.saveConfig('turso', url, token);
+        const initRes = await DB.ensureTursoReady(true);
         refreshShareLinkField();
         maskAllSensitiveFields();
         updateDbConnectionBanner();
-        showTursoOutput(`✅ เชื่อมต่อ Turso สำเร็จ! (ตอบสนองใน ${ms} ms) — สามารถกดคัดลอกลิงก์ข้ามเครื่องเพื่อนำไปเปิดบนอุปกรณ์อื่นได้ทันที`);
+        const extraMsg = initRes?.seeded
+          ? ` และสร้าง 4 ตารางพร้อมลงเมนูตั้งต้น ${initRes.count} เมนูให้อัตโนมัติแล้ว`
+          : ` (พบเมนูพร้อมใช้งานในฐานข้อมูลแล้ว ${initRes?.existingCount || 0} เมนู)`;
+        showTursoOutput(`✅ เชื่อมต่อ Turso สำเร็จ! (ตอบสนองใน ${ms} ms)${extraMsg}`);
         showToast('เชื่อมต่อ Turso Cloud DB สำเร็จ!', 'success');
         if (State.view === 'home' || State.view === 'leaderboard') {
           navigate(State.view);
@@ -3396,18 +3442,19 @@
       DB.tursoUrl = '';
       DB.tursoToken = '';
       DB.showBannerUrl = false;
+      DB._schemaReadyPromise = null;
+      DB._schemaReadySig = '';
       DB.updateStatusUI();
 
-      const urlInp = document.getElementById('input-turso-url');
-      const tokInp = document.getElementById('input-turso-token');
-      const shareInp = document.getElementById('input-share-link');
-      if (urlInp) urlInp.value = '';
-      if (tokInp) tokInp.value = '';
-      if (shareInp) shareInp.value = '';
+      const urlEl = document.getElementById('input-turso-url');
+      const tokenEl = document.getElementById('input-turso-token');
+      const shareEl = document.getElementById('input-share-link');
+      if (urlEl) urlEl.value = '';
+      if (tokenEl) tokenEl.value = '';
+      if (shareEl) shareEl.value = '';
       maskAllSensitiveFields();
       updateDbConnectionBanner();
-      showTursoOutput('ล้างค่า Turso URL และ Token ออกจากเครื่องนี้เรียบร้อยแล้ว');
-      showToast('ล้างค่า URL และ Token ออกจากเครื่องนี้แล้ว', 'info');
+      showToast('ล้างค่า Turso URL & Token ออกจากเครื่องนี้แล้ว', 'info');
       navigate('home');
     }
 
@@ -3421,7 +3468,8 @@
     }
 
     function copySchemaSQL() {
-      copyTextToClipboard(SCHEMA_STATEMENTS.join('\n\n'), 'คัดลอกคำสั่ง SQL Schema แล้ว!');
+      const sql = SCHEMA_STATEMENTS.join('\n\n');
+      copyTextToClipboard(sql, 'คัดลอกคำสั่ง SQL Schema แล้ว!');
     }
 
     function toggleSound() {
@@ -3453,17 +3501,9 @@
       AdminAuth.init();
       DB.init();
       if (DB.importedFromLink) {
-        showToast('เชื่อมต่อฐานข้อมูล Turso ผ่านลิงก์เรียบร้อยแล้ว! (ซ่อนรหัสจากแถบ URL แล้ว)', 'success');
+        showToast('เชื่อมต่อฐานข้อมูล Turso จากลิงก์สำเร็จ และซ่อนรหัสออกจากแถบ URL แล้ว!', 'success');
       }
       navigate('home');
-
-      // รองรับกรณีวางลิงก์ #turso=... ลงในแท็บที่เปิดเกมค้างไว้แล้ว
-      window.addEventListener('hashchange', () => {
-        if (DB.importFromUrlHash()) {
-          showToast('อัปเดตการเชื่อมต่อ Turso ผ่านลิงก์เรียบร้อยแล้ว!', 'success');
-          navigate('home');
-        }
-      });
 
       // คีย์ลัดสำหรับ Admin: กด Ctrl+Shift+A (หรือ Cmd+Shift+A) เพื่อเปิดหน้าเข้าสู่ระบบผู้ดูแล
       window.addEventListener('keydown', (e) => {
